@@ -8,7 +8,7 @@ traces/, logs/, patches/) plus a compact report.csv.
 Setup mirrors the official Getting Started notebook.
 """
 MODE = "gold"
-TASK_IDS = None  # None = all tasks
+TASK_IDS = ['fastapi_11355', 'fastapi_12942', 'fastapi_13207', 'fastapi_13713', 'fastapi_13786', 'fastapi_14077', 'fastapi_14099', 'fastapi_14186', 'fastapi_14246', 'fastapi_14262', 'fastapi_14266', 'fastapi_14297', 'fastapi_14303', 'fastapi_14349', 'fastapi_14356', 'fastapi_14360', 'fastapi_14361', 'fastapi_14371', 'fastapi_14430', 'fastapi_14455', 'fastapi_14459', 'fastapi_14482', 'fastapi_14485', 'fastapi_14512', 'fastapi_14583', 'fastapi_14605', 'fastapi_14609', 'fastapi_14791', 'fastapi_14851', 'fastapi_14953', 'fastapi_14962', 'fastapi_14964', 'fastapi_14978', 'fastapi_15023', 'fastapi_15030', 'fastapi_15745', 'fastapi_15763', 'fastapi_15785', 'httpx_3672', 'requests_6589', 'requests_6592', 'requests_6629', 'requests_6644', 'requests_6757', 'requests_7205', 'requests_7309', 'requests_7315', 'requests_7328', 'requests_7427', 'requests_7433', 'requests_7502', 'requests_7505', 'rich_3064', 'rich_3130', 'rich_3296', 'rich_3469', 'rich_3486']  # None = all tasks
 CONCURRENCY = 4
 
 import asyncio
@@ -73,6 +73,7 @@ from adk_eval_core.tracing import SessionTrace
 from swegemma.config import EvalConfig, build_submission_limits
 from swegemma.evaluate import Evaluator
 from swegemma.models import load_tasks
+from swegemma.results import append_task_result
 
 AGENT_DIR = WORK / "agent"
 shutil.rmtree(AGENT_DIR, ignore_errors=True)
@@ -151,9 +152,13 @@ async def run_all(evaluator, label):
             t0 = time.time()
             try:
                 r = await evaluator.evaluate_task(task=task, task_index=i, total_tasks=len(tasks))
+                # Writes patches/, test_outputs/ and task_results.jsonl under results/<label>/.
+                append_task_result(r, WORK / "results" / label)
+                tail = (r.test_output or "").strip().split("\n")[-1:]
                 row = dict(id=task.instance_id, repo=task.repo, resolved=bool(r.resolved),
                            patch_chars=len(r.agent_patch or ""), tool_calls=getattr(r, "tool_calls", None),
-                           seconds=round(time.time() - t0, 1), error=(r.error or "")[:300])
+                           seconds=round(time.time() - t0, 1), error=(r.error or "")[:300],
+                           test_exit=getattr(r, "test_exit_code", None), test_tail=tail[0][:200] if tail else "")
             except Exception as exc:  # keep the run going; record the failure
                 row = dict(id=task.instance_id, repo=task.repo, resolved=False, patch_chars=0,
                            tool_calls=None, seconds=round(time.time() - t0, 1), error=repr(exc)[:300])

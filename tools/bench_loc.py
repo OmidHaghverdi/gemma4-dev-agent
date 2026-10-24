@@ -1,6 +1,7 @@
 """Measure loc.py Hit@k against the files touched by each task's gold patch.
 
-usage: python tools/bench_loc.py DATA_DIR [--limit N]
+usage: python tools/bench_loc.py DATA_DIR [--limit N] [--out rows.json]
+BENCH_LOC overrides the loc.py under test.
 DATA_DIR holds tasks.jsonl and snapshots/<instance_id>.tgz.
 """
 import json
@@ -13,7 +14,8 @@ import tempfile
 from collections import defaultdict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-LOC = os.path.join(HERE, "..", "agent", "skills", "toolkit", "scripts", "loc.py")
+LOC = os.environ.get("BENCH_LOC") or os.path.join(HERE, "..", "agent", "skills", "toolkit", "scripts", "loc.py")
+SKIP = ("site-packages/", ".venv/", "venv/", "/.git/", "node_modules/")
 KS = (1, 3, 5, 10)
 
 
@@ -23,8 +25,11 @@ def gold_files(patch):
 
 
 def extract(tgz, dest):
+    # Only Python sources matter to loc.py; skipping the rest makes this ~10x faster.
     with tarfile.open(tgz) as t:
-        t.extractall(dest, filter="data")
+        members = [m for m in t.getmembers() if m.isfile() and m.name.endswith(".py")
+                   and not any(x in "/" + m.name for x in SKIP)]
+        t.extractall(dest, members=members, filter="data")
     entries = [e for e in os.listdir(dest) if not e.startswith(".")]
     if len(entries) == 1 and os.path.isdir(os.path.join(dest, entries[0])):
         return os.path.join(dest, entries[0])
@@ -55,13 +60,16 @@ def main():
             totals[key] += 1
             for k in KS:
                 hits[key][k] += int(rank is not None and rank <= k)
-        rows.append((t["instance_id"], rank, sorted(gold)[:2]))
+        rows.append(dict(id=t["instance_id"], repo=repo, rank=rank, gold=sorted(gold), top=ranked[:10]))
         print(f"{t['instance_id']:<20} rank={rank}", flush=True)
 
     print("\nrepo         n   " + "  ".join(f"Hit@{k:<3}" for k in KS))
     for key in sorted(totals, key=lambda k: (k == "ALL", k)):
         n = totals[key]
         print(f"{key:<10} {n:>4}   " + "  ".join(f"{hits[key][k] / n:6.1%}" for k in KS))
+    if "--out" in sys.argv:
+        with open(sys.argv[sys.argv.index("--out") + 1], "w") as f:
+            json.dump(rows, f, indent=1)
 
 
 if __name__ == "__main__":

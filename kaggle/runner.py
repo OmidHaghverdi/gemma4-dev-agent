@@ -73,6 +73,7 @@ from adk_eval_core.tracing import SessionTrace
 from swegemma.config import EvalConfig, build_submission_limits
 from swegemma.evaluate import Evaluator
 from swegemma.models import load_tasks
+from swegemma.results import append_task_result
 
 AGENT_DIR = WORK / "agent"
 shutil.rmtree(AGENT_DIR, ignore_errors=True)
@@ -151,9 +152,13 @@ async def run_all(evaluator, label):
             t0 = time.time()
             try:
                 r = await evaluator.evaluate_task(task=task, task_index=i, total_tasks=len(tasks))
+                # Writes patches/, test_outputs/ and task_results.jsonl under results/<label>/.
+                append_task_result(r, WORK / "results" / label)
+                tail = (r.test_output or "").strip().split("\n")[-1:]
                 row = dict(id=task.instance_id, repo=task.repo, resolved=bool(r.resolved),
                            patch_chars=len(r.agent_patch or ""), tool_calls=getattr(r, "tool_calls", None),
-                           seconds=round(time.time() - t0, 1), error=(r.error or "")[:300])
+                           seconds=round(time.time() - t0, 1), error=(r.error or "")[:300],
+                           test_exit=getattr(r, "test_exit_code", None), test_tail=tail[0][:200] if tail else "")
             except Exception as exc:  # keep the run going; record the failure
                 row = dict(id=task.instance_id, repo=task.repo, resolved=False, patch_chars=0,
                            tool_calls=None, seconds=round(time.time() - t0, 1), error=repr(exc)[:300])
