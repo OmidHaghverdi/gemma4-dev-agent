@@ -1,15 +1,19 @@
 # Status
 
 ## Latest
-**2026-10-24 21:30 UTC**
-- Gold check v1 done: **72/129 sound** (rich 43, fastapi 29, requests 0, httpx 0) → `kaggle/sound_tasks.json`.
-- Found and fixed a toolkit bug: in the subprocess sandbox `/tmp/t` and `/workspace` paths did not resolve (details below).
-- Fixed `kaggle/runner.py`: it never saved patches / test outputs.
-- Running on Kaggle:
-  - `g4-smoke-31b` (GPU, v1, started earlier today, still running; built with the *old* toolkit, so expect toolkit failures);
-  - `g4-bench-loc` v1 (CPU, loc.py Hit@k, ~30 min);
-  - `g4-gold-check` v2 (CPU, gold/empty re-run of the 57 unsound tasks with test outputs saved, ~15 min).
-- Next: collect smoke traces → failure table; read the bench; diagnose the unsound tasks.
+**2026-10-24 22:45 UTC** (cloud session, branch `main-vfhxfs`)
+- Merged the worker branch (toolkit sandbox-path fix, sound task list, render.py).
+- loc bench v1: **Hit@5 70.5%** (fastapi 70.1, rich 62.5, Hit@1 48.8) > 61% bar, so loc.py ships.
+  Caveat: in-sample repos, query included hints_text.
+- loc.py fixes (commit after d51c5ee): strip URLs/HTML comments/checkboxes from the query
+  (terse rich PR titles + github URL ranked unicode tables first), light stemming, path-word
+  bonus, and split_ident no longer drops sub-words when one part is a stopword (FileProxy lost "proxy").
+- Panel notebook ready: `kaggle/panel/` (12 sound tasks: rich 3278 3471 3944 4077 3894 3521,
+  fastapi 14492 9425 13920 14301 11194 14873), ~1.5 GPU h. NOT launched yet.
+- Running on Kaggle: `g4-bench-loc` v2 (new loc.py), `g4-gold-check` v2, `g4-smoke-31b` (old toolkit).
+- Next step, exactly: `kaggle kernels output omidhaghverdi/<name> -p runs/<name>` for the three;
+  failure table from smoke traces; refresh the `g4-agent-kit` dataset (see CLAUDE.md) so the panel
+  uses the fixed toolkit; `kaggle kernels push -p kaggle/panel`.
 
 ## Results
 
