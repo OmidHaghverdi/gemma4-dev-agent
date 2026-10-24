@@ -1,7 +1,7 @@
 # Status
 
 ## Latest
-**2026-10-24 21:32 UTC** (cloud session, branch `main-vfhxfs`)
+**2026-10-24 21:32 UTC = 23:32 Rome** (cloud session, branch `main-vfhxfs`). Times here are UTC; the user is in Rome (UTC+2, UTC+1 from 25 Oct).
 - Merged the worker branch (toolkit sandbox-path fix, sound task list, render.py).
 - loc bench v1: **Hit@5 70.5%** (fastapi 70.1, rich 62.5, Hit@1 48.8) > 61% bar, so loc.py ships.
   Caveat: in-sample repos, query included hints_text.
