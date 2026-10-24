@@ -1,22 +1,42 @@
 # Status
 
 ## Latest
-**2026-10-24 21:32 UTC = 23:32 Rome** (cloud session, branch `main-vfhxfs`). Times here are UTC; the user is in Rome (UTC+2, UTC+1 from 25 Oct).
-- Merged the worker branch (toolkit sandbox-path fix, sound task list, render.py).
-- loc bench v1: **Hit@5 70.5%** (fastapi 70.1, rich 62.5, Hit@1 48.8) > 61% bar, so loc.py ships.
-  Caveat: in-sample repos, query included hints_text.
-- loc.py fixes (commit after d51c5ee): strip URLs/HTML comments/checkboxes from the query
-  (terse rich PR titles + github URL ranked unicode tables first), light stemming, path-word
-  bonus, and split_ident no longer drops sub-words when one part is a stopword (FileProxy lost "proxy").
-- Panel notebook ready: `kaggle/panel/` (12 sound tasks: rich 3278 3471 3944 4077 3894 3521,
-  fastapi 14492 9425 13920 14301 11194 14873), ~1.5 GPU h. NOT launched yet.
-- gold-check v2 collected (see Results). Running on Kaggle: `g4-bench-loc` v2 (new loc.py), `g4-smoke-31b` (old toolkit).
+**2026-10-24 ~21:55 UTC = 23:55 Rome** (branch `main-vfhxfs`). Times here are UTC; the user is in Rome (UTC+2, UTC+1 from 25 Oct).
 - Working mode: one milestone per message, then wait for the user's 'continue'.
-- Next step, exactly: `kaggle kernels output omidhaghverdi/<name> -p runs/<name>` for the three;
-  failure table from smoke traces; refresh the `g4-agent-kit` dataset (see CLAUDE.md) so the panel
-  uses the fixed toolkit; `kaggle kernels push -p kaggle/panel`.
+- Milestone done: collected `g4-bench-loc` v2 and `g4-smoke-31b`; failure table below.
+- Nothing is running on Kaggle now.
+- Next step, exactly: fix the two agent issues the smoke run shows (prompt: how to call the skill, and
+  "edit by ~40% of time"), refresh the `g4-agent-kit` dataset, then launch `kaggle/panel/` (~1.5 GPU h).
 
 ## Results
+
+### loc.py Hit@k (g4-bench-loc, 129 public tasks, query = problem + hints)
+| version | Hit@1 | Hit@3 | Hit@5 | Hit@10 | rich Hit@5 | fastapi Hit@5 |
+|---|---|---|---|---|---|---|
+| v1 | 48.8 | 62.0 | 70.5 | 79.8 | 62.5 | 70.1 |
+| v2 (URL strip, stemming, path words, split fix) | 55.8 | 74.4 | **82.2** | 86.8 | 81.2 | 79.1 |
+
+In-sample repos, so expect less on the private test repos. Bar was 61%, so loc.py ships.
+
+### Smoke run (g4-smoke-31b, 31B, old toolkit, 4.5 min cap, 8 tasks): 0/8 resolved
+Mean 271 s/task, 15-32 tool calls/task, ~10 s per call (thinking dominates). Projected 9.0 h for 120 tasks.
+| task | calls | toolkit fails | first edit | submitted | what went wrong |
+|---|---|---|---|---|---|
+| requests_6589 | 30 | 0 (never installed) | none | no | 17 read_file of the same region, re-ran same repro 3x |
+| requests_7205 | 26 | 4/4 | 85 s (sed) | yes | edit.py missing, fell back to sed; task unsound anyway |
+| requests_7315 | 21 | 4/4 | 216 s | no | `pip install .` cost 120 s; toolkit missing |
+| requests_7328 | 23 | 2/2 | none | no | toolkit missing, ran out of time |
+| rich_3278 | 15 | 1/1 | none | no | called `run_skill_script(...)` inside run_command; regex repro loop |
+| rich_3471 | 21 | 0 (never installed) | none | no | read the right code (text.py append) but kept re-reading, no edit |
+| rich_3944 | 32 | 2/2 | none | no | issue is "fix fonts" (no detail); 7 duplicate greps |
+| rich_4077 | 26 | 3/3 | none | no | `run_skill_script` inside run_command; toolkit missing |
+
+Failure modes, by impact:
+1. **No edit before the cap** (7/8). The model explores for the full 4.5 min.
+2. **Toolkit missing** (6/8 used it, all calls failed): the subprocess path bug, already fixed in e34b68f.
+3. **Skill called wrongly**: 2/8 put `run_skill_script(...)` inside `run_command`; 2/8 skipped the install.
+4. **Repeated calls**: up to 7 identical calls per task.
+5. `pip install` despite the rule (1/8, cost 120 s).
 
 ### Gold / empty soundness (g4-gold-check v1, subprocess sandbox, CPU)
 | repo | tasks | gold passes | empty passes | sound |
