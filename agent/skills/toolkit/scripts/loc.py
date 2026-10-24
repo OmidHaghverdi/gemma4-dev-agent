@@ -46,15 +46,24 @@ def split_ident(tok):
     return [p for p in parts if len(p) > 1 and p not in STOP]
 
 
+def stem(tok):
+    """Light suffix stripping so escaping/escaped/escapes all match escape."""
+    for suf in ("ing", "ed", "es", "s"):
+        if tok.endswith(suf) and len(tok) - len(suf) >= 4:
+            tok = tok[:-len(suf)]
+            break
+    return tok[:-1] if tok.endswith("e") and len(tok) > 4 else tok
+
+
 def tokenize(text):
     out = []
     for tok in re.findall(r"[A-Za-z_][A-Za-z0-9_]*", text):
         low = tok.lower()
         if len(low) > 2 and low not in STOP:
-            out.append(low)
+            out.append(stem(low))
         sub = split_ident(tok)
-        if len(sub) > 1:
-            out.extend(sub)
+        if sub and sub != [low]:
+            out.extend(stem(s) for s in sub)
     return out
 
 
@@ -70,6 +79,14 @@ def query_identifiers(text):
             if len(part) > 2 and part.lower() not in STOP:
                 names.add(part)
     return names
+
+
+def clean_query(text):
+    """Drop URLs, HTML comments and PR-template checkboxes: on terse issues
+    ("Fixes https://github.com/...") their tokens otherwise decide the ranking."""
+    text = re.sub(r"<!--.*?-->", " ", text, flags=re.S)
+    text = re.sub(r"\b\w+://\S+", " ", text)
+    return re.sub(r"(?m)^\s*[-*] \[[ xX]\].*$", " ", text)
 
 
 def iter_files():
@@ -105,6 +122,7 @@ def main():
     if not text.strip():
         print(__doc__)
         sys.exit(2)
+    text = clean_query(text)
 
     q_tokens = Counter(tokenize(text))
     q_ids = query_identifiers(text)
@@ -148,10 +166,18 @@ def main():
         file_scores[rel].append(s)
         sym_scores.append((s, rel, sym, line))
 
+    # Query words that name a file or directory (file_proxy.py for "proxy isatty"),
+    # ignoring path words shared by many files such as the package name.
+    path_toks = {rel: set(tokenize(rel[:-3].replace("/", " "))) for rel in file_scores}
+    path_df = Counter(t for toks in path_toks.values() for t in toks)
+    q_set = set(q_tokens)
+
     ranked = []
     for rel, ss in file_scores.items():
         ss = sorted(ss, reverse=True)
         score = ss[0] + 0.3 * sum(ss[1:3])
+        hits = [t for t in path_toks[rel] & q_set if path_df[t] <= max(2, 0.1 * len(path_toks))]
+        score += 3.0 * min(len(hits), 2)
         base = os.path.basename(rel)
         if any(rel.endswith(p) or base == os.path.basename(p) for p in mentioned_paths):
             score += 10.0
