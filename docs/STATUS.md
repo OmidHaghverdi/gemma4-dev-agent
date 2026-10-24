@@ -11,6 +11,7 @@
 - Panel notebook ready: `kaggle/panel/` (12 sound tasks: rich 3278 3471 3944 4077 3894 3521,
   fastapi 14492 9425 13920 14301 11194 14873), ~1.5 GPU h. NOT launched yet.
 - gold-check v2 collected (see Results). Running on Kaggle: `g4-bench-loc` v2 (new loc.py), `g4-smoke-31b` (old toolkit).
+- Working mode: one milestone per message, then wait for the user's 'continue'.
 - Next step, exactly: `kaggle kernels output omidhaghverdi/<name> -p runs/<name>` for the three;
   failure table from smoke traces; refresh the `g4-agent-kit` dataset (see CLAUDE.md) so the panel
   uses the fixed toolkit; `kaggle kernels push -p kaggle/panel`.
