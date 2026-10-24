@@ -10,8 +10,27 @@ import re
 import subprocess
 import sys
 
-ROOT = "/workspace"
+
+def find_root():
+    """/workspace in Docker. The subprocess sandbox maps /workspace only inside
+    shell commands, so walk up from the cwd to the repo instead."""
+    if os.path.isdir("/workspace"):
+        return "/workspace"
+    d = os.getcwd()
+    while d != "/" and not os.path.isdir(os.path.join(d, ".git")):
+        d = os.path.dirname(d)
+    return d if d != "/" else os.getcwd()
+
+
+ROOT = find_root()
 MAX_FILES = 6
+
+
+def workspace_rel(path):
+    """Path relative to ROOT, accepting /workspace/..., ROOT/... or relative paths."""
+    if path.startswith(ROOT.rstrip("/") + "/"):
+        return path[len(ROOT.rstrip("/")) + 1:]
+    return path.removeprefix("/workspace/").lstrip("/")
 
 
 def test_files():
@@ -27,7 +46,7 @@ def main():
     if not args:
         print(__doc__)
         sys.exit(2)
-    target = args[0].removeprefix("/workspace/").lstrip("/")
+    target = workspace_rel(args[0])
     extra = args[1:]
     mod = os.path.splitext(target)[0].replace("/", ".")
     for prefix in ("src.", "lib."):

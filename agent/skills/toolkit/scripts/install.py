@@ -8,7 +8,9 @@ import os
 import shutil
 
 here = os.path.dirname(os.path.abspath(__file__))
-dest = "/tmp/t"
+# The subprocess sandbox maps /tmp in shell commands to its own tmp dir and
+# exports it as TEST_TMPDIR; Docker sets TEST_TMPDIR=/tmp.
+dest = os.path.join(os.environ.get("TEST_TMPDIR") or "/tmp", "t")
 os.makedirs(dest, exist_ok=True)
 for name in ("edit.py", "loc.py", "tests.py"):
     shutil.copy(os.path.join(here, name), os.path.join(dest, name))

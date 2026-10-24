@@ -16,7 +16,19 @@ import re
 import sys
 from collections import Counter, defaultdict
 
-ROOT = os.environ.get("LOC_ROOT", "/workspace")
+
+def find_root():
+    """/workspace in Docker. The subprocess sandbox maps /workspace only inside
+    shell commands, so walk up from the cwd to the repo instead."""
+    if os.path.isdir("/workspace"):
+        return "/workspace"
+    d = os.getcwd()
+    while d != "/" and not os.path.isdir(os.path.join(d, ".git")):
+        d = os.path.dirname(d)
+    return d if d != "/" else os.getcwd()
+
+
+ROOT = os.environ.get("LOC_ROOT") or find_root()
 SKIP_DIRS = {".git", "tests", "test", "testing", "docs", "docs_src", "doc", "examples",
              "benchmarks", "build", "dist", "node_modules", ".venv", "venv", "site-packages",
              "scripts"}
