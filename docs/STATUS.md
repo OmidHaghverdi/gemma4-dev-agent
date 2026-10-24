@@ -1,7 +1,25 @@
 # Status
 
 ## Latest
-**2026-10-24 21:30 UTC**
+**2026-10-24 21:35 UTC — handover; this session stopped here**
+
+Still running on Kaggle (none collected yet):
+| kernel | version | type | what | expected finish |
+|---|---|---|---|---|
+| `omidhaghverdi/g4-smoke-31b` | v1 | GPU 4×L4 | 31B agent on 8 tasks (4 requests + 4 rich), *old* toolkit, *old* runner (no patches/test outputs saved, only traces/logs) | pushed earlier on 10-24; should finish within ~1 h of 21:35 |
+| `omidhaghverdi/g4-bench-loc` | v1 | CPU | `tools/bench_loc.py` + current `loc.py` on all 129 tasks → `loc_rows.json` | ~22:00 UTC |
+| `omidhaghverdi/g4-gold-check` | v2 | CPU | gold/empty on the 57 unsound tasks, with `results/{gold,empty}/test_outputs` | ~21:50 UTC |
+
+Collect with `kaggle kernels output omidhaghverdi/<name> -p runs/<name>`.
+
+Half-finished / caveats:
+- The 4 requests tasks in the smoke panel are **not sound** (gold fails in our sandbox), so they can't count as resolved. Read them for behaviour only.
+- The smoke run predates the toolkit path fix, so in the subprocess sandbox `/tmp/t/*.py` calls should fail ("No such file"). That bucket is a practice-env artifact that is now fixed.
+- `tools/validate.py agent` has **not** been run on the fixed toolkit (local venv setup was stopped). Do that before refreshing `g4-agent-kit`.
+- The `g4-agent-kit` dataset still holds the **old** toolkit. Refresh it (command in CLAUDE.md) before the next agent panel.
+- Not started: smoke failure table, loc decision, second panel, submission.zip.
+
+**Earlier, 21:30 UTC**
 - Gold check v1 done: **72/129 sound** (rich 43, fastapi 29, requests 0, httpx 0) → `kaggle/sound_tasks.json`.
 - Found and fixed a toolkit bug: in the subprocess sandbox `/tmp/t` and `/workspace` paths did not resolve (details below).
 - Fixed `kaggle/runner.py`: it never saved patches / test outputs.
