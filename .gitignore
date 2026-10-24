@@ -1,0 +1,14 @@
+# Large or re-downloadable inputs
+data/
+.venv/
+# Copy of agent/ made when uploading the Kaggle dataset
+kaggle/kit/agent/
+# Notebook outputs pulled back from Kaggle
+runs/
+# Secrets
+kaggle.json
+access_token
+.env
+__pycache__/
+*.pyc
+.DS_Store

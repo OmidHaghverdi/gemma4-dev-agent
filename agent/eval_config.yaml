@@ -1,0 +1,7 @@
+# A 4.5-minute cap measured ~10 h for the full test run on the scorer
+# (discussion 746250); the whole submission fails past 12 h.
+evaluation:
+  max_time_minutes: 4.5
+  max_tool_calls: 50
+  max_turns: 120
+  timeout_seconds: 120

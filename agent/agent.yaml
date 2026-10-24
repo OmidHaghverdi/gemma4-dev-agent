@@ -1,0 +1,13 @@
+name: coder
+model: gemma-4-31b-it-qat-w4a16-ct
+description: Fixes a GitHub issue in /workspace with a minimal source patch.
+instruction: !include prompts/system.md
+tools:
+  - run_command
+  - read_file
+  - get_status
+  - submit_patch
+  - get_code_neighbors
+skills:
+  - skills/toolkit
+generate_content_config: !include configs/sampling.yaml
