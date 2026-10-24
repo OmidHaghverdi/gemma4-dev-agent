@@ -2,26 +2,22 @@
 
 Read-only check. No Kaggle resources were changed; the token value was never printed.
 
+## Run 2 (after allowing Kaggle domains in the environment's network policy)
+
 | Check | Result |
 |---|---|
 | `KAGGLE_API_TOKEN` set | yes (length 37) |
 | `pip install -q "kaggle>=2"` (PyPI) | OK, exit 0 — Kaggle CLI 2.2.5 |
-| `curl https://www.kaggle.com/` | **FAIL**, exit 56 — `CONNECT tunnel failed, response 403`, http_code `000` |
-| `kaggle config view` | **FAIL**, exit 1 — `requests.exceptions.ProxyError` |
-| `kaggle kernels status omidhaghverdi/g4-gold-check` | **FAIL**, exit 1 — `ProxyError` |
-| `kaggle kernels status omidhaghverdi/g4-smoke-31b` | **FAIL**, exit 1 — `ProxyError` |
-| `kaggle competitions files gemma-4-developer-agent \| head -5` | **FAIL** — `ProxyError` (exit 0 is from `head`) |
+| `curl https://www.kaggle.com/` | OK, exit 0 — HTTP `200` |
+| `kaggle config view` | OK, exit 0 — `username: omidhaghverdi` |
+| `kaggle kernels status omidhaghverdi/g4-gold-check` | OK, exit 0 — `KernelWorkerStatus.RUNNING` |
+| `kaggle kernels status omidhaghverdi/g4-smoke-31b` | OK, exit 0 — `KernelWorkerStatus.RUNNING` |
+| `kaggle competitions files gemma-4-developer-agent \| head -5` | OK — lists `HARNESS_README.md` (55940 B), `docker/Dockerfile.public` (988 B), ... (exit 1 under pipefail is only `Broken pipe` from `head` closing early) |
 
-## Cause
-The environment's egress proxy answers `403` to `CONNECT` for `www.kaggle.com:443`
-and `api.kaggle.com:443` (policy denial, see `$HTTPS_PROXY/__agentproxy/status`).
-PyPI (`pypi.org`, `files.pythonhosted.org`) is allowed.
+Kaggle auth works.
 
-## Fix
-In the cloud environment settings → Network access, either pick a broader level or
-add `www.kaggle.com`, `api.kaggle.com` (and probably `storage.googleapis.com`,
-used for kernel output/dataset downloads) under Allowed domains, keeping
-"Allow package managers" ticked. Docs:
-https://code.claude.com/docs/en/cloud-environments#network-access
+## Run 1 (before the network change)
 
-Kaggle auth (token validity) could not be tested until the network is open.
+The egress proxy answered `403` to `CONNECT` for `www.kaggle.com:443` and
+`api.kaggle.com:443`; `curl` exited 56 and every `kaggle` command failed with
+`requests.exceptions.ProxyError`. PyPI was already reachable.
