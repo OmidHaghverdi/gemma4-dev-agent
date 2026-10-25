@@ -1,13 +1,21 @@
 # Status
 
 ## Latest
-**2026-10-25 08:40 UTC = 09:40 Rome** (branch `main-vfhxfs`). Times here are UTC; the user is in Rome (UTC+1 since 25 Oct).
-- Working mode: one milestone per message; the user allowed two milestones in a row this time.
-- Milestone done: panel v2 (thinking 1024) collected: **4/12 again, but a different 4**; union of v1+v2 = 7/12.
-  No speed-up (243 vs 246 s/task). Reverted to 2048 (kit not refreshed yet; next GPU run must refresh it).
-- Nothing is running on Kaggle now. GPU used this week: ~2.3 h.
-- Next step, exactly: from both panel runs, analyse the tasks with no edit at all (fastapi_9425 v2 had 14 duplicate
-  calls) and make one CPU-side fix.
+**2026-10-25 08:55 UTC = 09:55 Rome** (branch `main-vfhxfs`). Times here are UTC; the user is in Rome (UTC+1 since 25 Oct).
+- Working mode: one milestone per message (the user allowed two in a row; both done, now waiting for 'continue').
+- Milestone 1 done: panel v2 (thinking 1024) = 4/12, a different 4 from v1 (union 7/12), no speed-up, so
+  reverted to 2048.
+- Milestone 2 done: no-edit failures analysed across both panels:
+  - **Imagined edits**: fastapi_9425 v2 said "I tried to edit utils.py" but never called edit.py, then reran the
+    same repro 9x (13 of 25 calls wasted). Fix: prompt rule ("only edit.py 'OK:' changes a file; same output ->
+    `git diff --stat`") and `tests.py` now prints the git diff stat or "no file has been edited yet".
+  - **read_file argument corruption**: 9/243 calls (3.7%), e.g. `filepath: "params.py`,start_line:590,..."`;
+    the model recovers after one call, so read_file stays.
+  - Other loops are small (2 wasted calls in 5 runs). `submit_patch` was called in only 5/32 runs; the rest
+    were graded on the timeout diff.
+- `g4-agent-kit` refreshed (thinking 2048 + guard). Nothing is running on Kaggle. GPU used this week: ~2.3 h.
+- Next step, exactly: a 12-task panel can't tell small changes apart (v1/v2 flipped 7 tasks). Proposal: a
+  24-task panel (12 new sound tasks + these 12), ~1.7 GPU h, as the new baseline before more prompt changes.
 
 ## Results
 
