@@ -1,16 +1,13 @@
 # Status
 
 ## Latest
-**2026-10-25 07:37 UTC = 08:37 Rome** (branch `main-vfhxfs`). Times here are UTC; the user is in Rome (UTC+1 since 25 Oct).
-- Working mode: one milestone per message, then wait for the user's 'continue'.
-- Milestone done: `thinking_budget` 2048 -> 1024. Checked the budget is really enforced: in v1 traces, per-step
-  output stops at ~2050-2300 tokens (5/489 steps above 2100), p50 135. Kit refreshed and verified (1024).
-- Running on Kaggle: `g4-panel-31b` **v2** (same 12 tasks; thinking 1024 + edit.py backslash fallback),
-  queued 07:36 UTC, ~50 min. GPU used this week: ~1.4 h (+~0.9 h for this run).
-  Confound: v2 also has the edit.py fix, which should only matter for rich_3278-like tasks.
-- Next step, exactly: `kaggle kernels output omidhaghverdi/g4-panel-31b -p runs/g4-panel-31b-v2`, then
-  `python3 tools/trace_summary.py runs/g4-panel-31b-v2/results/agent/traces`; compare with v1 (4/12, 246 s/task).
-  Keep 1024 only if resolved >= v1 and time/task drops.
+**2026-10-25 08:40 UTC = 09:40 Rome** (branch `main-vfhxfs`). Times here are UTC; the user is in Rome (UTC+1 since 25 Oct).
+- Working mode: one milestone per message; the user allowed two milestones in a row this time.
+- Milestone done: panel v2 (thinking 1024) collected: **4/12 again, but a different 4**; union of v1+v2 = 7/12.
+  No speed-up (243 vs 246 s/task). Reverted to 2048 (kit not refreshed yet; next GPU run must refresh it).
+- Nothing is running on Kaggle now. GPU used this week: ~2.3 h.
+- Next step, exactly: from both panel runs, analyse the tasks with no edit at all (fastapi_9425 v2 had 14 duplicate
+  calls) and make one CPU-side fix.
 
 ## Results
 
@@ -21,6 +18,23 @@
 | v2 (URL strip, stemming, path words, split fix) | 55.8 | 74.4 | **82.2** | 86.8 | 81.2 | 79.1 |
 
 In-sample repos, so expect less on the private test repos. Bar was 61%, so loc.py ships.
+
+### Panel run v2 (thinking_budget 1024 + edit.py backslash fallback): 4/12
+| task | v1 | v2 | v2 note |
+|---|---|---|---|
+| rich_4077 | no | **yes** | |
+| rich_3894 | no | **yes** | submitted at 174 s |
+| fastapi_14492 | no | **yes** | submitted at 51 s |
+| fastapi_14301 | yes | yes | same patch, but 277 s instead of 135 s |
+| fastapi_14873 | yes | no | no edit |
+| fastapi_9425 | yes | no | no edit, 14 duplicate calls |
+| fastapi_11194 | yes | no | no edit |
+| others (13920, 3944, 3521, 3471, 3278) | no | no | |
+
+Step latency fit (both runs, ~265 steps each): **~3 s + 28 ms per output token** (~36 tok/s decode); output
+tokens are ~80% of the time. Mean output per step is ~300 tokens in both runs, so the thinking cap rarely binds.
+Lessons: (1) a 12-task panel has large run-to-run variance (each task flips with p~0.3), so it can only detect big
+effects; (2) speed must come from fewer steps, not shorter ones; (3) ~25 steps fit in 4.5 min.
 
 ### Panel run v1 (g4-panel-31b, fixed toolkit + prompt, 4.5 min cap, 12 sound tasks): 4/12
 Mean 246 s/task, projected 8.2 h for 120 tasks. Toolkit: 21 calls, 1 failure (was 16/16 failing).
