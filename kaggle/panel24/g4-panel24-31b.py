@@ -1,0 +1,195 @@
+"""Practice runs on Kaggle with the official swegemma Evaluator.
+
+MODE = "gold":  verify every task's reference patch and an empty patch (CPU).
+MODE = "agent": run our submission on TASK_IDS with the vLLM server (4xL4).
+Results land in /kaggle/working/results/<MODE>/ (summary.json, task_results.jsonl,
+traces/, logs/, patches/) plus a compact report.csv.
+
+Setup mirrors the official Getting Started notebook.
+"""
+MODE = "agent"
+TASK_IDS = ['rich_3278', 'rich_3471', 'rich_3944', 'rich_4077', 'rich_3894', 'rich_3521', 'fastapi_14492', 'fastapi_9425', 'fastapi_13920', 'fastapi_14301', 'fastapi_11194', 'fastapi_14873', 'rich_2943', 'rich_3067', 'rich_3480', 'rich_4076', 'rich_3905', 'rich_3935', 'fastapi_14479', 'fastapi_14258', 'fastapi_14794', 'fastapi_14458', 'fastapi_14616', 'fastapi_9555']  # None = all tasks
+CONCURRENCY = 1
+
+import asyncio
+import glob
+import json
+import logging
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+for k, v in {
+    "TRANSFORMERS_NO_TF": "1", "TRANSFORMERS_NO_FLAX": "1", "TRANSFORMERS_OFFLINE": "1",
+    "VLLM_NO_USAGE_STATS": "1", "VLLM_WORKER_MULTIPROC_METHOD": "spawn",
+    "VLLM_ENGINE_READY_TIMEOUT_S": "1200", "VLLM_MEMORY_PROFILER_ESTIMATE_CUDAGRAPHS": "1",
+    "NCCL_DEBUG": "WARN", "LITELLM_LOCAL_MODEL_COST_MAP": "True", "LITELLM_TELEMETRY": "False",
+    "LITELLM_LOG": "WARNING", "OPENAI_API_KEY": "EMPTY", "LOCAL_API_KEY": "EMPTY",
+    "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True", "OTEL_SDK_DISABLED": "true",
+}.items():
+    os.environ.setdefault(k, v)
+
+
+def find_one(pattern):
+    hits = sorted(glob.glob(pattern, recursive=True))
+    if not hits:
+        raise FileNotFoundError(pattern)
+    return Path(hits[0])
+
+
+WHEELHOUSE = find_one("/kaggle/input/**/gemma-4-developer-agent-wheelhouse")
+DATA_DIR = find_one("/kaggle/input/**/tasks.jsonl").parent
+AGENT_SRC = find_one("/kaggle/input/**/g4-agent-kit/**/agent.yaml").parent
+WORK = Path("/kaggle/working")
+RESULTS = WORK / "results" / MODE
+print("wheelhouse:", WHEELHOUSE, "\ndata:", DATA_DIR, "\nagent:", AGENT_SRC, flush=True)
+
+# Install the harness wheels (restoring '+cu128' local versions as in the starter notebook).
+for pth in glob.glob("/usr/local/lib/python*/*-packages/*cutlass*.pth"):
+    try:
+        os.unlink(pth)
+    except OSError:
+        pass
+tmp_whl = Path("/tmp/wheelhouse")
+tmp_whl.mkdir(exist_ok=True)
+for w in WHEELHOUSE.glob("*.whl"):
+    if "cutlass" in w.name.lower():
+        continue
+    name = w.name.replace("cu128", "+cu128") if ("cu128" in w.name and "+" not in w.name) else w.name
+    if not (tmp_whl / name).exists():
+        os.symlink(w, tmp_whl / name)
+subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--no-deps", "--force-reinstall",
+                *sorted(map(str, tmp_whl.glob("*.whl")))], check=True)
+for name in ("LiteLLM", "litellm", "httpx", "httpcore", "openai", "urllib3", "opentelemetry"):
+    logging.getLogger(name).setLevel(logging.WARNING)
+
+import yaml
+from google.adk.agents.context_cache_config import ContextCacheConfig
+from google.adk.apps._configs import EventsCompactionConfig
+from adk_eval_core.tracing import SessionTrace
+from swegemma.config import EvalConfig, build_submission_limits
+from swegemma.evaluate import Evaluator
+from swegemma.models import load_tasks
+from swegemma.results import append_task_result
+
+AGENT_DIR = WORK / "agent"
+shutil.rmtree(AGENT_DIR, ignore_errors=True)
+shutil.copytree(AGENT_SRC, AGENT_DIR)
+
+tasks = load_tasks(DATA_DIR / "tasks.jsonl")
+if TASK_IDS:
+    keep = set(TASK_IDS)
+    tasks = [t for t in tasks if t.instance_id in keep]
+print(f"{len(tasks)} tasks, mode={MODE}, concurrency={CONCURRENCY}", flush=True)
+
+ev = yaml.safe_load((AGENT_DIR / "eval_config.yaml").read_text()).get("evaluation", {})
+limits, gen_constraints = build_submission_limits()
+models, adapters, server = None, None, None
+
+if MODE == "agent":
+    import litellm
+    import torch
+    from adk_submission import VllmConfig, VllmServer, discover_adapters
+    from adk_submission.discovery import discover_declared_models
+    from swegemma.config import ALLOWED_ADAPTER_EXTENSIONS
+
+    litellm.drop_params = True
+    (model_name,) = discover_declared_models(AGENT_DIR)
+    model_path = find_one(f"/kaggle/input/**/{model_name}/2")
+    adapters = discover_adapters(str(AGENT_DIR), adapter_extensions=ALLOWED_ADAPTER_EXTENSIONS)
+    amap = getattr(adapters, "adapters", None) or {}
+    ranks = [r for i in amap.values() if (r := getattr(i, "rank", None))]
+    extra = ("--hf-overrides", '{"architectures": ["Gemma4ForCausalLM"], "model_type": "gemma4"}') \
+        if model_name == "gemma-4-12b-it-qat-w4a16-ct" else ()
+    # Scorer settings from HARNESS_README section 3.1.
+    server = VllmServer(VllmConfig(
+        model=str(model_path), port=8000, host="127.0.0.1",
+        tool_call_parser="gemma4", reasoning_parser="gemma4", max_model_len=32768,
+        dtype="bfloat16", gpu_memory_utilization=0.90, enable_auto_tool_choice=True,
+        enable_lora=bool(amap), max_loras=max(1, len(amap)),
+        max_lora_rank=max(ranks) if ranks else 128, scheduler_reserve_full_isl=False,
+        tensor_parallel_size=4 if torch.cuda.device_count() >= 4 else 1,
+        startup_timeout=1200, extra_args=extra,
+    ), adapter_manifest=adapters)
+    t0 = time.time()
+    server.start()
+    print(f"vLLM ready in {time.time() - t0:.0f}s", flush=True)
+    models = server.create_model_registry(aliases=[model_name], model_prefix="openai/", api_key="EMPTY")
+
+cfg = EvalConfig(
+    tasks_path=DATA_DIR / "tasks.jsonl", snapshots_dir=DATA_DIR / "snapshots",
+    results_dir=RESULTS, submission_dir=AGENT_DIR, models=models, sandbox="subprocess",
+    timeout_seconds=int(ev.get("timeout_seconds", 300)), verification_timeout_seconds=300,
+    max_time_minutes=float(ev.get("max_time_minutes", 60)), max_tool_calls=int(ev.get("max_tool_calls", 100)),
+    max_turns=ev.get("max_turns"), limits=limits, generation_constraints=gen_constraints,
+    adapter_manifest=adapters,
+    context_cache_config=ContextCacheConfig(min_tokens=2048, ttl_seconds=1800, cache_intervals=10),
+    events_compaction_config=EventsCompactionConfig(compaction_interval=15, overlap_size=2,
+                                                    token_threshold=14336, event_retention_size=5),
+    graph_dir=str(DATA_DIR / "graphs"), embeddings_dir=str(DATA_DIR / "embeddings"),
+    wheels_dir=DATA_DIR / "wheels", verbose=False,
+)
+
+
+def make_evaluator(patch_source):
+    e = Evaluator(cfg)
+    if patch_source is not None:
+        async def fixed_patch(task, *a, **kw):
+            return patch_source(task), None, SessionTrace()
+        e._run_agent_sandbox = fixed_patch
+    return e
+
+
+async def run_all(evaluator, label):
+    sem = asyncio.Semaphore(CONCURRENCY)
+    rows = []
+
+    async def one(i, task):
+        async with sem:
+            t0 = time.time()
+            try:
+                r = await evaluator.evaluate_task(task=task, task_index=i, total_tasks=len(tasks))
+                # Writes patches/, test_outputs/ and task_results.jsonl under results/<label>/.
+                append_task_result(r, WORK / "results" / label)
+                tail = (r.test_output or "").strip().split("\n")[-1:]
+                row = dict(id=task.instance_id, repo=task.repo, resolved=bool(r.resolved),
+                           patch_chars=len(r.agent_patch or ""), tool_calls=getattr(r, "tool_calls", None),
+                           seconds=round(time.time() - t0, 1), error=(r.error or "")[:300],
+                           test_exit=getattr(r, "test_exit_code", None), test_tail=tail[0][:200] if tail else "")
+            except Exception as exc:  # keep the run going; record the failure
+                row = dict(id=task.instance_id, repo=task.repo, resolved=False, patch_chars=0,
+                           tool_calls=None, seconds=round(time.time() - t0, 1), error=repr(exc)[:300])
+            rows.append(row)
+            print(f"[{label} {len(rows)}/{len(tasks)}] {row['id']:<22} resolved={row['resolved']} "
+                  f"{row['seconds']}s {row['error'][:120]}", flush=True)
+
+    await asyncio.gather(*(one(i, t) for i, t in enumerate(tasks, 1)))
+    return rows
+
+
+import pandas as pd
+
+t_start = time.time()
+if MODE == "gold":
+    gold = asyncio.run(run_all(make_evaluator(lambda t: t.patch), "gold"))
+    empty = asyncio.run(run_all(make_evaluator(lambda t: ""), "empty"))
+    df = pd.DataFrame(gold).merge(pd.DataFrame(empty)[["id", "resolved"]].rename(
+        columns={"resolved": "empty_resolved"}), on="id")
+    df["sound"] = df["resolved"] & ~df["empty_resolved"]
+    df.to_csv(WORK / "soundness.csv", index=False)
+    print(df.groupby("repo")[["resolved", "empty_resolved", "sound"]].sum())
+    print(f"sound tasks: {int(df['sound'].sum())}/{len(df)}")
+else:
+    # Agent tasks run one at a time, like the scorer (run_command blocks the event loop).
+    rows = asyncio.run(run_all(make_evaluator(None), "agent"))
+    df = pd.DataFrame(rows)
+    df.to_csv(WORK / "report.csv", index=False)
+    print(df.groupby("repo")["resolved"].agg(["sum", "count"]))
+    print(f"resolved {int(df['resolved'].sum())}/{len(df)}; mean {df['seconds'].mean():.0f}s/task; "
+          f"projected 120 tasks: {df['seconds'].mean() * 120 / 3600:.2f} h")
+    if server is not None:
+        server.stop()
+print(f"total wall time {(time.time() - t_start) / 60:.1f} min")
