@@ -1,15 +1,16 @@
 # Status
 
 ## Latest
-**2026-10-25 05:36 UTC = 06:36 Rome** (branch `main-vfhxfs`). Times here are UTC; the user is in Rome (UTC+1 since 25 Oct).
+**2026-10-25 06:40 UTC = 07:40 Rome** (branch `main-vfhxfs`). Times here are UTC; the user is in Rome (UTC+1 since 25 Oct).
 - Working mode: one milestone per message, then wait for the user's 'continue'.
-- Milestone done: prompt fixes from the smoke run (exact `run_skill_script` call, re-install once if a helper
-  is missing, first edit by call 12, no re-reads, at most 2 repro attempts). Toolkit checked locally with a
-  sandbox-style TEST_TMPDIR and a subdirectory cwd. `g4-agent-kit` dataset refreshed.
-- Running on Kaggle: `g4-panel-31b` v1 (12 sound tasks, fixed toolkit + new prompt), launched 05:36 UTC,
-  expected ~1.5 GPU h (done ~07:10 UTC).
-- Next step, exactly: `kaggle kernels output omidhaghverdi/g4-panel-31b -p runs/g4-panel-31b`, then
-  `python3 tools/trace_summary.py runs/g4-panel-31b/results/agent/traces` per-task table (resolved, toolkit fails, first edit time) vs the smoke run.
+- Milestone done: collected `g4-panel-31b` v1: **4/12 resolved** (fastapi 4/6, rich 0/6); table below.
+  Wall time 49 min incl. 6 min vLLM start (GPU quota used so far this week: ~1.4 h).
+- Nothing is running on Kaggle now.
+- Next step, exactly (two candidate fixes, pick one per milestone):
+  1. `edit.py`: when SEARCH is not found, retry with backslash-escaping normalised (rich_3278 lost 2.5 min to
+     6 failed edits on a regex). CPU-only, test locally.
+  2. Speed: `thinking_budget` 2048 -> 1024 and re-run the same panel (~50 min GPU). Long steps are 40-66 s
+     with ~2000 thinking tokens; the 4.5 min cap is what kills rich tasks.
 
 ## Results
 
@@ -20,6 +21,27 @@
 | v2 (URL strip, stemming, path words, split fix) | 55.8 | 74.4 | **82.2** | 86.8 | 81.2 | 79.1 |
 
 In-sample repos, so expect less on the private test repos. Bar was 61%, so loc.py ships.
+
+### Panel run v1 (g4-panel-31b, fixed toolkit + prompt, 4.5 min cap, 12 sound tasks): 4/12
+Mean 246 s/task, projected 8.2 h for 120 tasks. Toolkit: 21 calls, 1 failure (was 16/16 failing).
+| task | resolved | calls | first edit | submitted | note |
+|---|---|---|---|---|---|
+| fastapi_14301 | yes | 19 | 60 s | yes | |
+| fastapi_14873 | yes | 33 | 112 s | no (timeout diff graded) | |
+| fastapi_11194 | yes | 30 | 222 s | no | |
+| fastapi_9425 | yes | 36 | 223 s | no | |
+| fastapi_14492 | no | 16 | none | yes (empty) | gold edits docs_src only; agent found nothing to change |
+| fastapi_13920 | no | 17 | none | no | never ran loc.py |
+| rich_3471 | no | 17 | 264 s | no | right file, edit at the last second, tests fail |
+| rich_4077 | no | 26 | none | no | file_proxy.py open at 18 s, then 15 repro/probe calls |
+| rich_3521 | no | 9 | none | no | 3 repros of 40-66 s each (2000 thinking tokens) |
+| rich_3278 | no | 15 | 122 s (failed) | no | 6x edit.py "SEARCH not found" on a regex with backslashes |
+| rich_3944 | no | 18 | 181 s | no | "fix fonts": issue has no detail |
+| rich_3894 | no | 34 | none | no | never installed toolkit; 5 duplicate calls |
+
+Takeaways: localisation is no longer the bottleneck (loc.py top-1 on most rich tasks). Time is: the model
+over-verifies before editing, and thinking-heavy steps take up to a minute. The "edit by call 12" and
+"max 2 repros" rules are only partly followed.
 
 ### Smoke run (g4-smoke-31b, 31B, old toolkit, 4.5 min cap, 8 tasks): 0/8 resolved
 Mean 271 s/task, 15-32 tool calls/task, ~10 s per call (thinking dominates). Projected 9.0 h for 120 tasks.
