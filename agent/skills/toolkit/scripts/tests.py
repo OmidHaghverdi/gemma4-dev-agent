@@ -48,6 +48,9 @@ def main():
         sys.exit(2)
     target = workspace_rel(args[0])
     extra = args[1:]
+    # The model sometimes believes it edited when it only planned to; say so.
+    diff = subprocess.run(["git", "diff", "--stat"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    print("Your changes:\n" + diff if diff else "NOTE: git diff is empty, no file has been edited yet.")
     mod = os.path.splitext(target)[0].replace("/", ".")
     for prefix in ("src.", "lib."):
         mod = mod.removeprefix(prefix)

@@ -35,6 +35,7 @@ EOF
 - Do not modify tests, conftest.py, pytest.ini, pyproject.toml or setup.cfg. Those changes are discarded.
 - No pip install; the environment is offline.
 - Never repeat an identical command. If something fails twice, change approach.
+- A file changes only when an edit.py call printed "OK:". Planning an edit in your thoughts does not change anything. If a rerun gives the same output, run `git diff --stat` first: if it is empty, you have not edited yet, so edit now.
 - Budget: call `get_status` (free) after about every 10 tool calls.
   - Each call takes about 10 s, so the whole task is only about 25 calls. Make your first source edit by call 12 (about 2 minutes), even if you are not fully sure; you can refine it afterwards.
   - Never re-read lines you have already seen. At most two reproduction attempts; if it does not reproduce, fix from reading the code.
