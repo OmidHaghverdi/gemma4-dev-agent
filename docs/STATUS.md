@@ -1,15 +1,16 @@
 # Status
 
 ## Latest
-**2026-10-25 06:55 UTC = 07:55 Rome** (branch `main-vfhxfs`). Times here are UTC; the user is in Rome (UTC+1 since 25 Oct).
+**2026-10-25 07:37 UTC = 08:37 Rome** (branch `main-vfhxfs`). Times here are UTC; the user is in Rome (UTC+1 since 25 Oct).
 - Working mode: one milestone per message, then wait for the user's 'continue'.
-- Milestone done: `edit.py` retries a failed SEARCH with doubled backslashes un-doubled (SEARCH and REPLACE
-  together) and prints a note. Cause: tool output reaches the model JSON-encoded, so it copies `\\x1b` for
-  the file's `\x1b`. Tested locally on the rich_3278 edit (now applies), an exact match, and two misses
-  (file untouched). `g4-agent-kit` dataset refreshed.
-- Nothing is running on Kaggle now. GPU used this week: ~1.4 h.
-- Next step, exactly: `thinking_budget` 2048 -> 1024 in `agent/configs/sampling.yaml`, refresh the kit,
-  push `kaggle/panel` (~50 min GPU), compare with panel v1 (4/12, 246 s/task).
+- Milestone done: `thinking_budget` 2048 -> 1024. Checked the budget is really enforced: in v1 traces, per-step
+  output stops at ~2050-2300 tokens (5/489 steps above 2100), p50 135. Kit refreshed and verified (1024).
+- Running on Kaggle: `g4-panel-31b` **v2** (same 12 tasks; thinking 1024 + edit.py backslash fallback),
+  queued 07:36 UTC, ~50 min. GPU used this week: ~1.4 h (+~0.9 h for this run).
+  Confound: v2 also has the edit.py fix, which should only matter for rich_3278-like tasks.
+- Next step, exactly: `kaggle kernels output omidhaghverdi/g4-panel-31b -p runs/g4-panel-31b-v2`, then
+  `python3 tools/trace_summary.py runs/g4-panel-31b-v2/results/agent/traces`; compare with v1 (4/12, 246 s/task).
+  Keep 1024 only if resolved >= v1 and time/task drops.
 
 ## Results
 
