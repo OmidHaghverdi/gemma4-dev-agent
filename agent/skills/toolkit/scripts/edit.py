@@ -125,7 +125,19 @@ def main():
     for n, (old, new) in enumerate(blocks, 1):
         try:
             s, e = find_span(content, old)
-        except (ValueError, LookupError) as err:
+        except LookupError as err:
+            # Tool output reaches the model JSON-encoded, so it sees every backslash
+            # doubled and copies "\\x1b" for a file's "\x1b". Retry un-doubled.
+            try:
+                if "\\\\" not in old:
+                    raise err
+                s, e = find_span(content, old.replace("\\\\", "\\"))
+                new = new.replace("\\\\", "\\")
+                print(f"Note: block {n} matched after reading '\\\\' as '\\' (in SEARCH and REPLACE).")
+            except (ValueError, LookupError) as err2:
+                print(f"ERROR in block {n}: {err2}\nNo changes were written.")
+                sys.exit(1)
+        except ValueError as err:
             print(f"ERROR in block {n}: {err}\nNo changes were written.")
             sys.exit(1)
         content = content[:s] + new + content[e:]
