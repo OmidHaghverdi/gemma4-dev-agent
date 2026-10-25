@@ -9,7 +9,7 @@
 - Running on Kaggle: `g4-panel-31b` v1 (12 sound tasks, fixed toolkit + new prompt), launched 05:36 UTC,
   expected ~1.5 GPU h (done ~07:10 UTC).
 - Next step, exactly: `kaggle kernels output omidhaghverdi/g4-panel-31b -p runs/g4-panel-31b`, then
-  `python3 <scratchpad>/tr2.py`-style per-task table (resolved, toolkit fails, first edit time) vs the smoke run.
+  `python3 tools/trace_summary.py runs/g4-panel-31b/results/agent/traces` per-task table (resolved, toolkit fails, first edit time) vs the smoke run.
 
 ## Results
 
