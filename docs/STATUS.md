@@ -1,15 +1,19 @@
 # Status
 
 ## Latest
-**2026-10-25 09:05 UTC = 10:05 Rome** (branch `main-vfhxfs`). Times here are UTC; the user is in Rome (UTC+1 since 25 Oct).
+**2026-10-25 11:55 UTC = 12:55 Rome** (branch `main-vfhxfs`). Times here are UTC; the user is in Rome (UTC+1 since 25 Oct).
 - Working mode: one milestone per message, then wait for the user's 'continue'.
-- Milestone done: launched `g4-panel24-31b` v1 = the new baseline (current agent: thinking 2048, edit.py
-  backslash fallback, imagined-edit guard). 24 sound tasks = the 12 panel tasks + rich 2943 3067 3480 4076 3905
-  3935 + fastapi 14479 14258 14794 14458 14616 9555. Started 09:04 UTC, ~2 GPU h (24 x ~4.7 min + 6 min start),
-  done ~11:05 UTC. GPU used this week: ~2.3 h (+~2 h).
-- Next step, exactly: `kaggle kernels output omidhaghverdi/g4-panel24-31b -p runs/g4-panel24-31b`;
-  `python3 tools/trace_summary.py runs/g4-panel24-31b/results/agent/traces`; compare the 12 shared tasks with
-  panel v1/v2; check whether the imagined-edit loop is gone.
+- Milestone done: collected the 24-task baseline: **11/24 (46%)**, rich 5/12, fastapi 6/12; 245 s/task,
+  projected 8.2 h for 120 tasks. Shared 12 tasks: 6 (v1 4, v2 4). The imagined-edit loop did not recur.
+- New top failure: **malformed tool calls ending the session.** The model writes
+  `<|tool_call>call:python3 /tmp/t/edit.py FILE <<'EOF' ...<|"|>}<tool_call|>`, i.e. drops `run_command{command:<|"|>`.
+  The parser finds no call, ADK takes it as the final answer, and the session ends with the edit lost
+  (rich_3894 at 140 s, fastapi_11194 at 164 s, rich_3278 v2 at 213 s). Raw tool-call text appears in 22/56 GPU runs.
+  Also: a corrupted `run_skill_script` call (`file_path: "scripts/install.py`,skill_name:"`) repeated 16x (fastapi_14492).
+- Nothing is running on Kaggle. GPU used this week: ~4 h.
+- Next step, exactly: prompt fix: write every helper example as a full `run_command` call (tool name +
+  `command=` argument), never as a bare shell block; add "a tool call must name run_command". CPU-only change;
+  validate with the next panel24 run.
 
 ## Results
 
@@ -20,6 +24,15 @@
 | v2 (URL strip, stemming, path words, split fix) | 55.8 | 74.4 | **82.2** | 86.8 | 81.2 | 79.1 |
 
 In-sample repos, so expect less on the private test repos. Bar was 61%, so loc.py ships.
+
+### Panel24 v1 = baseline (thinking 2048, edit.py fallback, imagined-edit guard): 11/24
+| | rich | fastapi |
+|---|---|---|
+| resolved | 2943 3067 3278 3905 4077 | 9425 14301 14458 14492 14794 14873 |
+| not resolved | 3471 3480 3521 3894* 3935 3944 4076 | 9555 11194* 13920 14258 14479 14616 |
+
+\* ended early by a malformed tool call. 10/24 hit the 4.5 min cap; 10/24 ended with an empty patch;
+6/24 called submit_patch.
 
 ### Panel run v2 (thinking_budget 1024 + edit.py backslash fallback): 4/12
 | task | v1 | v2 | v2 note |
