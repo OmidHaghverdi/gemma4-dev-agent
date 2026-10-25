@@ -1,16 +1,15 @@
 # Status
 
 ## Latest
-**2026-10-25 06:40 UTC = 07:40 Rome** (branch `main-vfhxfs`). Times here are UTC; the user is in Rome (UTC+1 since 25 Oct).
+**2026-10-25 06:55 UTC = 07:55 Rome** (branch `main-vfhxfs`). Times here are UTC; the user is in Rome (UTC+1 since 25 Oct).
 - Working mode: one milestone per message, then wait for the user's 'continue'.
-- Milestone done: collected `g4-panel-31b` v1: **4/12 resolved** (fastapi 4/6, rich 0/6); table below.
-  Wall time 49 min incl. 6 min vLLM start (GPU quota used so far this week: ~1.4 h).
-- Nothing is running on Kaggle now.
-- Next step, exactly (two candidate fixes, pick one per milestone):
-  1. `edit.py`: when SEARCH is not found, retry with backslash-escaping normalised (rich_3278 lost 2.5 min to
-     6 failed edits on a regex). CPU-only, test locally.
-  2. Speed: `thinking_budget` 2048 -> 1024 and re-run the same panel (~50 min GPU). Long steps are 40-66 s
-     with ~2000 thinking tokens; the 4.5 min cap is what kills rich tasks.
+- Milestone done: `edit.py` retries a failed SEARCH with doubled backslashes un-doubled (SEARCH and REPLACE
+  together) and prints a note. Cause: tool output reaches the model JSON-encoded, so it copies `\\x1b` for
+  the file's `\x1b`. Tested locally on the rich_3278 edit (now applies), an exact match, and two misses
+  (file untouched). `g4-agent-kit` dataset refreshed.
+- Nothing is running on Kaggle now. GPU used this week: ~1.4 h.
+- Next step, exactly: `thinking_budget` 2048 -> 1024 in `agent/configs/sampling.yaml`, refresh the kit,
+  push `kaggle/panel` (~50 min GPU), compare with panel v1 (4/12, 246 s/task).
 
 ## Results
 
