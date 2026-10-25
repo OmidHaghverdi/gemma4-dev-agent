@@ -1,12 +1,15 @@
 # Status
 
 ## Latest
-**2026-10-24 ~21:55 UTC = 23:55 Rome** (branch `main-vfhxfs`). Times here are UTC; the user is in Rome (UTC+2, UTC+1 from 25 Oct).
+**2026-10-25 05:36 UTC = 06:36 Rome** (branch `main-vfhxfs`). Times here are UTC; the user is in Rome (UTC+1 since 25 Oct).
 - Working mode: one milestone per message, then wait for the user's 'continue'.
-- Milestone done: collected `g4-bench-loc` v2 and `g4-smoke-31b`; failure table below.
-- Nothing is running on Kaggle now.
-- Next step, exactly: fix the two agent issues the smoke run shows (prompt: how to call the skill, and
-  "edit by ~40% of time"), refresh the `g4-agent-kit` dataset, then launch `kaggle/panel/` (~1.5 GPU h).
+- Milestone done: prompt fixes from the smoke run (exact `run_skill_script` call, re-install once if a helper
+  is missing, first edit by call 12, no re-reads, at most 2 repro attempts). Toolkit checked locally with a
+  sandbox-style TEST_TMPDIR and a subdirectory cwd. `g4-agent-kit` dataset refreshed.
+- Running on Kaggle: `g4-panel-31b` v1 (12 sound tasks, fixed toolkit + new prompt), launched 05:36 UTC,
+  expected ~1.5 GPU h (done ~07:10 UTC).
+- Next step, exactly: `kaggle kernels output omidhaghverdi/g4-panel-31b -p runs/g4-panel-31b`, then
+  `python3 <scratchpad>/tr2.py`-style per-task table (resolved, toolkit fails, first edit time) vs the smoke run.
 
 ## Results
 
