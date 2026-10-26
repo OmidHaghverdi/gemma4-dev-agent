@@ -1,18 +1,17 @@
 # Status
 
 ## Latest
-**2026-10-26 19:50 UTC = 20:50 Rome** (branch `main-vfhxfs`). Times here are UTC; the user is in Rome (UTC+1).
-- Working mode: one milestone per message, then wait for the user's 'continue'.
-- Milestone done: launched `g4-panel24-31b` **v2** (same 24 tasks; prompt with run_command call wording).
-  Kit checked: `prompts/system.md` on Kaggle is 3904 bytes, uploaded 19:38 UTC, same as local.
-  Started 19:49 UTC, ~1.7 GPU h, done ~21:30 UTC. GPU used this week: ~4 h (+~1.7 h).
-- Baseline to beat: panel24 v1 = 11/24.
-- Also done (CPU, while v2 runs): `tools/build_submission.py`; `dist/submission.zip` (current agent, 9 files,
-  11.6 KB) compiles with adk-submission 0.2.13. Found and removed a local `__pycache__` in agent/ that the
-  validator rejects (the Kaggle kit had none). NOT submitted: needs the user's explicit yes.
-- Next step, exactly: `kaggle kernels output omidhaghverdi/g4-panel24-31b -p runs/g4-panel24-31b-v2`;
-  `python3 tools/trace_summary.py runs/g4-panel24-31b-v2/results/agent/traces`; compare with v1 on resolved,
-  `ended_with_text` before the cap, and `raw_toolcall_text`.
+**2026-10-26 21:45 UTC = 22:45 Rome** (branch `main-vfhxfs`). Times here are UTC; the user is in Rome (UTC+1).
+- Working mode: the user is asleep and asked for 5 milestones in a row (no submission without their yes).
+  Done so far: (1) submission build tool, (2) panel24 v2 collected.
+- panel24 v2 (tool-call wording fix): **11/24 again** (rich 5, fastapi 6), 241 s/task. The fix works
+  mechanically: raw tool-call text 16 msgs in 4 runs -> 2 msgs in 2 runs, and no early text endings (rich_3894
+  and fastapi_11194, lost that way in v1, are now solved). Net zero because other tasks flipped: union v1+v2 =
+  14/24, solved both times = 8/24.
+- New, rare: a stall where one generation runs ~200 s to the cap (fastapi_14458 v2: last call at 66 s;
+  rich_3480 v1: 175 s), 2/72 panel runs. Matches 8192 max_output_tokens at ~36 tok/s (~228 s).
+- Nothing is running on Kaggle. GPU used this week: ~5.7 h.
+- Next step, exactly: max_output_tokens 8192 -> 4096 (largest normal step output is 2707 tokens).
 
 ## Results
 
@@ -23,6 +22,10 @@
 | v2 (URL strip, stemming, path words, split fix) | 55.8 | 74.4 | **82.2** | 86.8 | 81.2 | 79.1 |
 
 In-sample repos, so expect less on the private test repos. Bar was 61%, so loc.py ships.
+
+### Panel24 v2 (run_command call wording): 11/24
+Flipped vs v1: gained rich_3894, fastapi_9555, fastapi_11194; lost rich_3278, fastapi_14458, fastapi_14873.
+Union v1+v2 = 14/24; both = 8/24. Per-task flip rate ~25%, so +-2 tasks on 24 is noise.
 
 ### Panel24 v1 = baseline (thinking 2048, edit.py fallback, imagined-edit guard): 11/24
 | | rich | fastapi |
