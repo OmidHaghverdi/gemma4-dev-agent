@@ -4,7 +4,9 @@
 # same 4/12 and no speed-up; mean step output is ~300 tokens, so the cap rarely binds.
 temperature: 1.0
 top_p: 0.95
-max_output_tokens: 8192
+# 8192 let a runaway generation eat ~200 s of the 4.5 min cap (2/72 panel runs;
+# ~36 tok/s decode). Largest normal step output seen: 2707 tokens.
+max_output_tokens: 4096
 thinking_config:
   include_thoughts: true
   thinking_budget: 2048
