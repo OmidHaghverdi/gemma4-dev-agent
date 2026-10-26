@@ -3,6 +3,7 @@ data/
 .venv/
 # Copy of agent/ made when uploading the Kaggle dataset
 kaggle/kit/agent/
+kaggle/kit/agent_e4b/
 # Notebook outputs pulled back from Kaggle
 runs/
 # Secrets

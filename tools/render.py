@@ -1,7 +1,7 @@
 """Render Kaggle notebook scripts.
 
 usage:
-  python tools/render.py runner OUT.py MODE TASK_IDS_JSON|None CONCURRENCY
+  python tools/render.py runner OUT.py MODE TASK_IDS_JSON|None CONCURRENCY [AGENT_NAME]
   python tools/render.py bench OUT.py
 
 `runner` fills the placeholders in kaggle/runner.py. `bench` embeds
@@ -20,10 +20,11 @@ def read(rel):
         return f.read()
 
 
-def runner(mode, task_ids, concurrency):
+def runner(mode, task_ids, concurrency, agent_name="agent"):
     ids = None if task_ids == "None" else json.loads(task_ids)
     src = read("kaggle/runner.py")
     src = src.replace("\"__MODE__\"", json.dumps(mode)).replace("__TASK_IDS__", repr(ids))
+    src = src.replace("__AGENT_NAME__", agent_name)
     return src.replace("__CONCURRENCY__", str(int(concurrency)))
 
 
@@ -48,7 +49,7 @@ def bench():
 
 if __name__ == "__main__":
     kind, out = sys.argv[1], sys.argv[2]
-    text = runner(*sys.argv[3:6]) if kind == "runner" else bench()
+    text = runner(*sys.argv[3:7]) if kind == "runner" else bench()
     with open(out, "w") as f:
         f.write(text)
     print("wrote", out)

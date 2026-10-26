@@ -10,6 +10,7 @@ Setup mirrors the official Getting Started notebook.
 MODE = "agent"
 TASK_IDS = ['rich_3278', 'rich_3471', 'rich_3944', 'rich_4077', 'rich_3894', 'rich_3521', 'fastapi_14492', 'fastapi_9425', 'fastapi_13920', 'fastapi_14301', 'fastapi_11194', 'fastapi_14873', 'rich_2943', 'rich_3067', 'rich_3480', 'rich_4076', 'rich_3905', 'rich_3935', 'fastapi_14479', 'fastapi_14258', 'fastapi_14794', 'fastapi_14458', 'fastapi_14616', 'fastapi_9555']  # None = all tasks
 CONCURRENCY = 1
+AGENT_NAME = "agent"  # dir inside the g4-agent-kit dataset: agent (31B) or agent_e4b
 
 import asyncio
 import glob
@@ -42,7 +43,7 @@ def find_one(pattern):
 
 WHEELHOUSE = find_one("/kaggle/input/**/gemma-4-developer-agent-wheelhouse")
 DATA_DIR = find_one("/kaggle/input/**/tasks.jsonl").parent
-AGENT_SRC = find_one("/kaggle/input/**/g4-agent-kit/**/agent.yaml").parent
+AGENT_SRC = find_one(f"/kaggle/input/**/g4-agent-kit/**/{AGENT_NAME}/agent.yaml").parent
 WORK = Path("/kaggle/working")
 RESULTS = WORK / "results" / MODE
 print("wheelhouse:", WHEELHOUSE, "\ndata:", DATA_DIR, "\nagent:", AGENT_SRC, flush=True)
