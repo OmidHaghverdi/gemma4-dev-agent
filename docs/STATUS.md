@@ -24,6 +24,7 @@
   loc.py printed its usage. 28/44 E4B loc calls failed (19/24 runs); 31B: 0. loc.py now accepts arguments.
 - Running on Kaggle (both at once): `g4-panel24-31b` v3 (edit-first, since 21:38 UTC, ~1.7 h) and
   `g4-panel24-e4b` v1 (since 21:42 UTC, est. ~1 h). GPU this week incl. both: ~8.4 h of ~15.
+- Running: `g4-panel24-e4b` v2 (loc.py args fix), launched 22:44 UTC, ~50 min; `g4-panel24-31b` v3 still running.
 - Next step, exactly: collect both runs when done with
   `kaggle kernels output omidhaghverdi/<name> -p runs/<name>[-vN]` and `python3 tools/compare_runs.py ...`.
 
