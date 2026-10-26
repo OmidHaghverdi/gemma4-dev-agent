@@ -8,10 +8,13 @@
 - Done: (1) `tools/compare_runs.py`; (3) E4B variant: `tools/make_variant.py` (model swap +
   max_tool_calls 80), kit now holds `agent/` and `agent_e4b/` (`sh tools/refresh_kit.sh`), runner picks one via
   `AGENT_NAME`, `build_submission.py --variant e4b` -> `dist/submission_e4b.zip` validates;
-  (4) launched `g4-panel24-e4b` (same 24 tasks, E4B), 21:42 UTC.
+  (4) launched `g4-panel24-e4b` (same 24 tasks, E4B), 21:42 UTC; (6) `tools/extract_sft.py`: resolved traces ->
+  chat SFT jsonl (thought summaries + tool calls + observations; drops raw tool-call text and 3x loops; shortest
+  run per task). From the 4 panel runs: 30 resolved -> 11 tasks kept (fastapi 6, rich 5) in data/sft/ (gitignored).
+  Far too few for a LoRA; needs a 31B data run over all 72 sound tasks and the public kit (license unchecked).
 - Running on Kaggle (both at once): `g4-panel24-31b` v3 (edit-first, since 21:38 UTC, ~1.7 h) and
   `g4-panel24-e4b` v1 (since 21:42 UTC, est. ~1 h). GPU this week incl. both: ~8.4 h of ~15.
-- Next step, exactly: distillation-data extractor (CPU) while both run; then collect both with
+- Next step, exactly: time-cap projection (CPU) while both run; then collect both with
   `kaggle kernels output omidhaghverdi/<name> -p runs/<name>[-vN]` and `python3 tools/compare_runs.py ...`.
 
 ## Results
