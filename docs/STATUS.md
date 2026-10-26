@@ -1,7 +1,7 @@
 # Status
 
 ## Latest
-**2026-10-26 ~22:00 UTC = 23:00 Rome** (branch `main-vfhxfs`). Times here are UTC; the user is in Rome (UTC+1).
+**2026-10-26 21:38 UTC = 22:38 Rome** (branch `main-vfhxfs`). Times here are UTC; the user is in Rome (UTC+1).
 - Working mode: one milestone per message. The user (asleep) asked for 5 in a row; all 5 done:
   1. `tools/build_submission.py`; `dist/submission.zip` validates with adk-submission 0.2.13 (stray
      `__pycache__` found and removed). NOT submitted: needs the user's explicit yes.
@@ -10,7 +10,7 @@
   4. Failure analysis: 31/72 runs end with no patch although 26 had the gold file open by ~15 s; probe/repro
      scripts take 45% of their time. 2 never-solved tasks are unwinnable/ambiguous from the issue text.
   5. Prompt: edit first, verify after (no scripts before the first edit); new checks use the neighbouring
-     mechanism (assert vs raise). Kit refreshed and checked; **panel24 v3 launched ~22:00 UTC (~1.7 GPU h)**.
+     mechanism (assert vs raise). Kit refreshed and checked; **panel24 v3 launched 21:38 UTC (~1.7 GPU h, done ~23:20 UTC)**.
 - Baseline to beat: 11/24 (v1 and v2). Run-to-run noise is about +-2 tasks.
 - GPU used this week: ~7.4 h incl. v3, of ~15.
 - Next step, exactly: `kaggle kernels output omidhaghverdi/g4-panel24-31b -p runs/g4-panel24-31b-v3`;
