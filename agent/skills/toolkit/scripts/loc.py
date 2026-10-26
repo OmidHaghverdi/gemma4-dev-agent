@@ -116,9 +116,13 @@ def units(path):
 
 def main():
     n_show = 8
-    if len(sys.argv) >= 3 and sys.argv[1] == "-n":
-        n_show = int(sys.argv[2])
-    text = sys.stdin.read() if not sys.stdin.isatty() else " ".join(sys.argv[1:])
+    args = sys.argv[1:]
+    if len(args) >= 2 and args[0] == "-n":
+        n_show = int(args[1])
+        args = args[2:]
+    # Accept the query as arguments too: models often call loc.py "some words", and in the
+    # sandbox stdin is an empty pipe rather than a TTY, so reading it first lost the query.
+    text = " ".join(args) if args else ("" if sys.stdin.isatty() else sys.stdin.read())
     if not text.strip():
         print(__doc__)
         sys.exit(2)
