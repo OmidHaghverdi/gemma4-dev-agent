@@ -25,8 +25,11 @@ Kaggle user: `omidhaghverdi` (solo). Full strategy and sources: `docs/PLAN.md`.
 - `kaggle/gold/`, `kaggle/smoke/` — rendered notebooks + kernel metadata.
 - `kaggle/kit/` — metadata for the private dataset `omidhaghverdi/g4-agent-kit`
   (holds a copy of `agent/`). Refresh with:
-  `rm -rf kaggle/kit/agent && cp -R agent kaggle/kit/agent && kaggle datasets version -p kaggle/kit --dir-mode zip -m "msg"`
+  `find agent -name __pycache__ -exec rm -rf {} +; rm -rf kaggle/kit/agent && cp -R agent kaggle/kit/agent && kaggle datasets version -p kaggle/kit --dir-mode zip -m "msg"`
 - `tools/validate.py` — compiles a submission dir with the official compiler.
+- `tools/build_submission.py` — zips `agent/` (no `__pycache__`/`.pyc`; the validator rejects them) to
+  `dist/submission.zip` and validates the unzipped copy. Needs `adk_submission` + `google_adk` from the
+  wheelhouse dataset (`metric/gemma-4-developer-agent-wheelhouse`) in a venv.
 - `tools/bench_loc.py` — Hit@k of `loc.py` against gold-patch files.
 
 ## Harness facts (from HARNESS_README / swegemma 0.2.11 source)

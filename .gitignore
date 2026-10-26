@@ -12,3 +12,5 @@ access_token
 __pycache__/
 *.pyc
 .DS_Store
+# Built submission zips
+dist/

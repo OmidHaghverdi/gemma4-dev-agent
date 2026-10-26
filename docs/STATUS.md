@@ -7,6 +7,9 @@
   Kit checked: `prompts/system.md` on Kaggle is 3904 bytes, uploaded 19:38 UTC, same as local.
   Started 19:49 UTC, ~1.7 GPU h, done ~21:30 UTC. GPU used this week: ~4 h (+~1.7 h).
 - Baseline to beat: panel24 v1 = 11/24.
+- Also done (CPU, while v2 runs): `tools/build_submission.py`; `dist/submission.zip` (current agent, 9 files,
+  11.6 KB) compiles with adk-submission 0.2.13. Found and removed a local `__pycache__` in agent/ that the
+  validator rejects (the Kaggle kit had none). NOT submitted: needs the user's explicit yes.
 - Next step, exactly: `kaggle kernels output omidhaghverdi/g4-panel24-31b -p runs/g4-panel24-31b-v2`;
   `python3 tools/trace_summary.py runs/g4-panel24-31b-v2/results/agent/traces`; compare with v1 on resolved,
   `ended_with_text` before the cap, and `raw_toolcall_text`.
