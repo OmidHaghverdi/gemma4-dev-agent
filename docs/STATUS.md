@@ -3,7 +3,8 @@
 ## Latest
 **2026-10-26 21:45 UTC = 22:45 Rome** (branch `main-vfhxfs`). Times here are UTC; the user is in Rome (UTC+1).
 - Working mode: the user is asleep and asked for 5 milestones in a row (no submission without their yes).
-  Done so far: (1) submission build tool, (2) panel24 v2 collected.
+  Done so far: (1) submission build tool, (2) panel24 v2 collected, (3) max_output_tokens 8192 -> 4096
+  (caps a runaway at ~115 s; validated, kit refreshed; too rare to measure on a panel).
 - panel24 v2 (tool-call wording fix): **11/24 again** (rich 5, fastapi 6), 241 s/task. The fix works
   mechanically: raw tool-call text 16 msgs in 4 runs -> 2 msgs in 2 runs, and no early text endings (rich_3894
   and fastapi_11194, lost that way in v1, are now solved). Net zero because other tasks flipped: union v1+v2 =
@@ -11,7 +12,7 @@
 - New, rare: a stall where one generation runs ~200 s to the cap (fastapi_14458 v2: last call at 66 s;
   rich_3480 v1: 175 s), 2/72 panel runs. Matches 8192 max_output_tokens at ~36 tok/s (~228 s).
 - Nothing is running on Kaggle. GPU used this week: ~5.7 h.
-- Next step, exactly: max_output_tokens 8192 -> 4096 (largest normal step output is 2707 tokens).
+- Next step, exactly: analyse the tasks never solved in any panel run and pick one fix.
 
 ## Results
 
