@@ -19,4 +19,7 @@ for f in sorted(glob.glob(sys.argv[1]+'/trace_*.json')):
     dup=sum(v-1 for v in Counter(c[1]+c[2] for c in calls).values() if v>1)
     errs=sum('"status": "error"' in c[3] for c in calls)
     rsk=[c for c in calls if 'run_skill_script' in c[2] and c[1]=='run_command']
-    print(f"{tid:<15} calls={len(calls):>2} {dict(cnt)} toolkit_calls={len(tk)} toolkit_fail={len(tkfail)} skill_in_shell={len(rsk)} first_edit={first_edit and round(first_edit)}s dup_calls={dup} err_results={errs} submit={'submit_patch' in cnt} pip={sum('pip install' in c[2] for c in calls)}")
+    ag=[s for s in d['steps'] if s['source']=='agent']
+    raw=sum('<|tool_call>' in (s.get('message') or '') for s in ag)  # tool call written as text
+    text_end=bool(ag) and not ag[-1].get('tool_calls')
+    print(f"{tid:<15} calls={len(calls):>2} {dict(cnt)} toolkit_calls={len(tk)} toolkit_fail={len(tkfail)} skill_in_shell={len(rsk)} first_edit={first_edit and round(first_edit)}s dup_calls={dup} err_results={errs} submit={'submit_patch' in cnt} pip={sum('pip install' in c[2] for c in calls)} raw_toolcall_text={raw} ended_with_text={text_end}")
