@@ -1,22 +1,14 @@
 # Status
 
 ## Latest
-**2026-10-26 21:38 UTC = 22:38 Rome** (branch `main-vfhxfs`). Times here are UTC; the user is in Rome (UTC+1).
-- Working mode: one milestone per message. The user (asleep) asked for 5 in a row; all 5 done:
-  1. `tools/build_submission.py`; `dist/submission.zip` validates with adk-submission 0.2.13 (stray
-     `__pycache__` found and removed). NOT submitted: needs the user's explicit yes.
-  2. panel24 v2 (tool-call wording): 11/24 again; malformed tool-call text 16 -> 2 msgs, no early endings.
-  3. max_output_tokens 8192 -> 4096 (a runaway generation ate ~200 s in 2/72 runs).
-  4. Failure analysis: 31/72 runs end with no patch although 26 had the gold file open by ~15 s; probe/repro
-     scripts take 45% of their time. 2 never-solved tasks are unwinnable/ambiguous from the issue text.
-  5. Prompt: edit first, verify after (no scripts before the first edit); new checks use the neighbouring
-     mechanism (assert vs raise). Kit refreshed and checked; **panel24 v3 launched 21:38 UTC (~1.7 GPU h, done ~23:20 UTC)**.
-- Baseline to beat: 11/24 (v1 and v2). Run-to-run noise is about +-2 tasks.
-- GPU used this week: ~7.4 h incl. v3, of ~15.
-- Next step, exactly: `kaggle kernels output omidhaghverdi/g4-panel24-31b -p runs/g4-panel24-31b-v3`;
-  trace_summary; compare resolved, no-patch runs, first-edit time and probe-script share with v1/v2.
-  If v3 >= 12/24 with fewer no-patch runs, rebuild `dist/submission.zip` and ask the user about a first LB
-  submission.
+**2026-10-26 21:50 UTC = 22:50 Rome** (branch `main-vfhxfs`). Times here are UTC; the user is in Rome (UTC+1).
+- Working mode: the user asked for the next 10 milestones in a row (no submission without their yes).
+  Plan: (1) compare_runs tool, (2) collect panel24 v3, (3) E4B agent variant, (4) E4B panel run, (5) collect E4B,
+  (6) distillation-data extractor, (7) time-cap projection, (8-10) from results.
+- Milestone 1 done: `tools/compare_runs.py`. v1 vs v2 health: no-patch 10 -> 8, early text endings 2 -> 0,
+  raw tool-call msgs 16 -> 2, probe-script time share 42% -> 35%, median first edit 130 -> 122 s.
+- Running on Kaggle: `g4-panel24-31b` v3 (edit-first prompt + 4096 output cap), started 21:38 UTC, ~23:20 UTC.
+- Next step, exactly: E4B agent variant (CPU) while v3 runs.
 
 ## Results
 

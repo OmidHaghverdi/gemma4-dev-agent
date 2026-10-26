@@ -31,6 +31,9 @@ Kaggle user: `omidhaghverdi` (solo). Full strategy and sources: `docs/PLAN.md`.
   `dist/submission.zip` and validates the unzipped copy. Needs `adk_submission` + `google_adk` from the
   wheelhouse dataset (`metric/gemma-4-developer-agent-wheelhouse`) in a venv.
 - `tools/bench_loc.py` — Hit@k of `loc.py` against gold-patch files.
+- `tools/compare_runs.py runs/a runs/b ...` — per-task resolved matrix + health metrics (no-patch,
+  timeouts, early endings, raw tool-call text, probe-script time share, first-edit time).
+- `tools/trace_summary.py` — per-task trace stats for one run.
 
 ## Harness facts (from HARNESS_README / swegemma 0.2.11 source)
 - `submit_patch()` ends the session after that turn; unsubmitted diffs are
