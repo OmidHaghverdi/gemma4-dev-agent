@@ -1,19 +1,15 @@
 # Status
 
 ## Latest
-**2026-10-25 11:55 UTC = 12:55 Rome** (branch `main-vfhxfs`). Times here are UTC; the user is in Rome (UTC+1 since 25 Oct).
+**2026-10-26** (branch `main-vfhxfs`). Times here are UTC; the user is in Rome (UTC+1).
 - Working mode: one milestone per message, then wait for the user's 'continue'.
-- Milestone done: collected the 24-task baseline: **11/24 (46%)**, rich 5/12, fastapi 6/12; 245 s/task,
-  projected 8.2 h for 120 tasks. Shared 12 tasks: 6 (v1 4, v2 4). The imagined-edit loop did not recur.
-- New top failure: **malformed tool calls ending the session.** The model writes
-  `<|tool_call>call:python3 /tmp/t/edit.py FILE <<'EOF' ...<|"|>}<tool_call|>`, i.e. drops `run_command{command:<|"|>`.
-  The parser finds no call, ADK takes it as the final answer, and the session ends with the edit lost
-  (rich_3894 at 140 s, fastapi_11194 at 164 s, rich_3278 v2 at 213 s). Raw tool-call text appears in 22/56 GPU runs.
-  Also: a corrupted `run_skill_script` call (`file_path: "scripts/install.py`,skill_name:"`) repeated 16x (fastapi_14492).
+- Milestone done: prompt fix for malformed tool calls. Helper examples now say "`run_command` with command ...";
+  new lines: "`python3`, `sed` or `grep` are never tool names" and "every turn must make a real tool call until
+  submit_patch; a text reply or a tool call written as text ends the task". `g4-agent-kit` refreshed.
+- Baseline to beat: panel24 v1 = 11/24.
 - Nothing is running on Kaggle. GPU used this week: ~4 h.
-- Next step, exactly: prompt fix: write every helper example as a full `run_command` call (tool name +
-  `command=` argument), never as a bare shell block; add "a tool call must name run_command". CPU-only change;
-  validate with the next panel24 run.
+- Next step, exactly: `kaggle kernels push -p kaggle/panel24` (v2, ~1.7 GPU h); then compare with v1 on
+  resolved, early text-ends, and raw `<|tool_call>` text per run (see the check in the panel24 analysis).
 
 ## Results
 
