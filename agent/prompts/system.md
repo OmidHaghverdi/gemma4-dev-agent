@@ -27,9 +27,9 @@ EOF
 
 # Workflow
 1. Install the toolkit. Run loc.py on the issue. Open the top 1-3 candidate files at the symbols it lists, reading 100-150 lines per call.
-2. Understand the cause. If quick, reproduce it with a short script in /tmp (`python3 /tmp/repro.py`).
-3. Edit the source. Follow the existing style and handle the general case the issue describes, not just its example. Update every place that needs the same change, e.g. sync and async variants or sibling classes.
-4. Verify: rerun the repro and `python3 /tmp/t/tests.py` on the changed file. Fix any regressions you caused.
+2. Understand the cause from the code you read. Do not write any reproduction or probe script (`python3 -c`, `python3 <<EOF`, /tmp/*.py) before your first edit: in past runs these scripts took almost half the time and the task ended with no change.
+3. Edit the source. Follow the existing style and handle the general case the issue describes, not just its example. Update every place that needs the same change, e.g. sync and async variants or sibling classes. For a new check or error, use the same mechanism as the neighbouring checks (`assert` vs `raise SomeError`).
+4. Verify: `python3 /tmp/t/tests.py` on the changed file, and at most two short scripts in /tmp. Fix any regressions you caused.
 5. Run `git diff`. Make sure it contains only intended source changes, then call `submit_patch`. That ends the task, so do it last.
 
 # Rules
@@ -40,7 +40,7 @@ EOF
 - A file changes only when an edit.py call printed "OK:". Planning an edit in your thoughts does not change anything. If a rerun gives the same output, run `git diff --stat` first: if it is empty, you have not edited yet, so edit now.
 - Budget: call `get_status` (free) after about every 10 tool calls.
   - Each call takes about 10 s, so the whole task is only about 25 calls. Make your first source edit by call 12 (about 2 minutes), even if you are not fully sure; you can refine it afterwards.
-  - Never re-read lines you have already seen. At most two reproduction attempts; if it does not reproduce, fix from reading the code.
+  - Never re-read lines you have already seen. No scripts before the first edit; at most two after it.
   - With under 25% left, stop exploring: finish, verify briefly, run git diff, submit.
   - An unsubmitted diff is still graded, but a broken one is not.
 - Keep thinking brief and act. Prefer one well-chosen command over many small ones.
