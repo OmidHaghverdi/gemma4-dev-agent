@@ -4,7 +4,8 @@
 **2026-10-26 21:45 UTC = 22:45 Rome** (branch `main-vfhxfs`). Times here are UTC; the user is in Rome (UTC+1).
 - Working mode: the user is asleep and asked for 5 milestones in a row (no submission without their yes).
   Done so far: (1) submission build tool, (2) panel24 v2 collected, (3) max_output_tokens 8192 -> 4096
-  (caps a runaway at ~115 s; validated, kit refreshed; too rare to measure on a panel).
+  (caps a runaway at ~115 s; validated, kit refreshed; too rare to measure on a panel),
+  (4) never-solved task analysis (Results).
 - panel24 v2 (tool-call wording fix): **11/24 again** (rich 5, fastapi 6), 241 s/task. The fix works
   mechanically: raw tool-call text 16 msgs in 4 runs -> 2 msgs in 2 runs, and no early text endings (rich_3894
   and fastapi_11194, lost that way in v1, are now solved). Net zero because other tasks flipped: union v1+v2 =
@@ -12,7 +13,8 @@
 - New, rare: a stall where one generation runs ~200 s to the cap (fastapi_14458 v2: last call at 66 s;
   rich_3480 v1: 175 s), 2/72 panel runs. Matches 8192 max_output_tokens at ~36 tok/s (~228 s).
 - Nothing is running on Kaggle. GPU used this week: ~5.7 h.
-- Next step, exactly: analyse the tasks never solved in any panel run and pick one fix.
+- Next step, exactly: prompt: edit first, verify after (no repro/probe script before the first edit); new
+  validation errors use the same mechanism as the neighbouring checks. Then panel24 v3.
 
 ## Results
 
@@ -23,6 +25,18 @@
 | v2 (URL strip, stemming, path words, split fix) | 55.8 | 74.4 | **82.2** | 86.8 | 81.2 | 79.1 |
 
 In-sample repos, so expect less on the private test repos. Bar was 61%, so loc.py ships.
+
+### Why tasks fail (all 4 panel runs, 72 task runs)
+- **No patch at all: 31/72 runs.** In 26 of them the agent had the gold file open within ~15 s (call 2-3).
+  Localisation is solved; the agent does not commit. Probe/repro scripts (`python3 -c`, `python3 <<EOF`,
+  `cat > /tmp/x.py`) are 5.0 calls/run and **45% of the time** (~102 s/run), despite "max 2 repro attempts".
+- Never solved in any run (10 tasks):
+  - no patch every time: rich_3521, 3471, 4076, 3935, 3480 (the time problem above);
+  - wrong patch: fastapi_14479 (agent copied the issue's message "Query param 'data' must be of one of the
+    supported types" exactly; the gold and tests use "Query parameter ... must be one of": unwinnable),
+    fastapi_14258 (raised FastAPIError; tests expect AssertionError, as the neighbouring `assert` checks use),
+    rich_3944 (issue is just "fix fonts"), fastapi_13920 (PEP 695 support implemented in the wrong place),
+    fastapi_14616.
 
 ### Panel24 v2 (run_command call wording): 11/24
 Flipped vs v1: gained rich_3894, fastapi_9555, fastapi_11194; lost rich_3278, fastapi_14458, fastapi_14873.
