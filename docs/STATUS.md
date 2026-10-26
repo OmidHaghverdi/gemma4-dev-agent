@@ -3,8 +3,8 @@
 ## Latest
 **2026-10-26 21:43 UTC = 22:43 Rome** (branch `main-vfhxfs`). Times here are UTC; the user is in Rome (UTC+1).
 - Working mode: the user asked for the next 10 milestones in a row (no submission without their yes), and
-  wants the **overall** progress % reported with each finished milestone. Batch: 7/10.
-- **Overall progress: ~44%** (E4B phase 15% -> 25% after its first measured run). Previous: ~40% (PLAN phases, weighted): 0 setup 10% x 80% (no LB anchor yet; 72/129 sound
+  wants the **overall** progress % reported with each finished milestone. Batch: 9/10 (milestone 9 = E4B v2 launched; 10 = collect it).
+- **Overall progress: ~45%** (31B phase 40% -> 45%: v3 is the best config so far) (E4B phase 15% -> 25% after its first measured run). Previous: ~40% (PLAN phases, weighted): 0 setup 10% x 80% (no LB anchor yet; 72/129 sound
   vs >=120 target) + 1 tools 15% x 100% + 2 31B harness 35% x 40% (fixes in, score flat at 11/24, no LB, grid
   partly done) + 3 E4B 25% x 15% (variant + first run, no LoRA) + 4 selection 15% x 0%. 37 days to Dec 2.
   Plan: (1) compare_runs tool, (2) collect panel24 v3, (3) E4B agent variant, (4) E4B panel run, (5) collect E4B,
@@ -24,7 +24,14 @@
   loc.py printed its usage. 28/44 E4B loc calls failed (19/24 runs); 31B: 0. loc.py now accepts arguments.
 - Running on Kaggle (both at once): `g4-panel24-31b` v3 (edit-first, since 21:38 UTC, ~1.7 h) and
   `g4-panel24-e4b` v1 (since 21:42 UTC, est. ~1 h). GPU this week incl. both: ~8.4 h of ~15.
-- Running: `g4-panel24-e4b` v2 (loc.py args fix), launched 22:44 UTC, ~50 min; `g4-panel24-31b` v3 still running.
+- (2) **31B panel24 v3 (edit-first + 4096 cap): 12/24**, best so far (v1 11, v2 11). Health improved again:
+  no-patch 10/8/7, probe-script time 42/35/28%, raw tool-call msgs 16/2/0, median first edit 130/122/115 s.
+  `dist/submission.zip` rebuilt from this agent (+ loc.py args fix, unused by 31B) and validated.
+  **Waiting for the user's yes to submit it** (1/day; submitted with `kaggle competitions submit -f`).
+- Rules read (`kaggle competitions pages list --content`): submission = `submission.zip` upload (Evaluation);
+  max 1/day, 2 finals; one account per person; AutoML tools allowed with a licence; no private sharing of
+  Competition Code outside the team. Nothing on API/CLI submission or AI assistants.
+- Running: `g4-panel24-e4b` v2 (loc.py args fix), launched 22:44 UTC, ~50 min.
 - Next step, exactly: collect both runs when done with
   `kaggle kernels output omidhaghverdi/<name> -p runs/<name>[-vN]` and `python3 tools/compare_runs.py ...`.
 
