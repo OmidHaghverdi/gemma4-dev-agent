@@ -18,8 +18,8 @@
   Far too few for a LoRA; needs a 31B data run over all 72 sound tasks and the public kit (license unchecked).
   (7) time-cap projection (Results): 5.0 min is the most the 10.5 h rule allows; config stays at 4.5 (user decision).
   (5) **E4B panel24: 5/24 (21%)**, 118 s/task (projected 3.9 h/120), 0 timeouts, 0 raw tool-call text. It always
-  submits, after ~13 calls (median first edit 52 s) and rarely runs tests: it leaves ~150 s unused. Next lever for
-  E4B: require tests.py before submit_patch (E4B-only prompt overlay).
+  submits, after ~13 calls (median first edit 52 s), and ran tests in 24/24 runs (43 calls; 31B v2: 10/24). It
+  leaves ~150 s unused; its failures are wrong fixes that pass the existing tests. Lever still to find (traces).
 - Running on Kaggle (both at once): `g4-panel24-31b` v3 (edit-first, since 21:38 UTC, ~1.7 h) and
   `g4-panel24-e4b` v1 (since 21:42 UTC, est. ~1 h). GPU this week incl. both: ~8.4 h of ~15.
 - Next step, exactly: collect both runs when done with
