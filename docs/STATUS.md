@@ -2,7 +2,8 @@
 
 ## Latest
 **2026-10-26 21:43 UTC = 22:43 Rome** (branch `main-vfhxfs`). Times here are UTC; the user is in Rome (UTC+1).
-- Working mode: the user asked for the next 10 milestones in a row (no submission without their yes).
+- Working mode: the user asked for the next 10 milestones in a row (no submission without their yes), and
+  wants the batch progress % reported with each finished milestone. **Batch progress: 5/10 (50%).**
   Plan: (1) compare_runs tool, (2) collect panel24 v3, (3) E4B agent variant, (4) E4B panel run, (5) collect E4B,
   (6) distillation-data extractor, (7) time-cap projection, (8-10) from results.
 - Done: (1) `tools/compare_runs.py`; (3) E4B variant: `tools/make_variant.py` (model swap +
