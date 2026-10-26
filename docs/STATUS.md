@@ -1,15 +1,15 @@
 # Status
 
 ## Latest
-**2026-10-26** (branch `main-vfhxfs`). Times here are UTC; the user is in Rome (UTC+1).
+**2026-10-26 19:50 UTC = 20:50 Rome** (branch `main-vfhxfs`). Times here are UTC; the user is in Rome (UTC+1).
 - Working mode: one milestone per message, then wait for the user's 'continue'.
-- Milestone done: prompt fix for malformed tool calls. Helper examples now say "`run_command` with command ...";
-  new lines: "`python3`, `sed` or `grep` are never tool names" and "every turn must make a real tool call until
-  submit_patch; a text reply or a tool call written as text ends the task". `g4-agent-kit` refreshed.
+- Milestone done: launched `g4-panel24-31b` **v2** (same 24 tasks; prompt with run_command call wording).
+  Kit checked: `prompts/system.md` on Kaggle is 3904 bytes, uploaded 19:38 UTC, same as local.
+  Started 19:49 UTC, ~1.7 GPU h, done ~21:30 UTC. GPU used this week: ~4 h (+~1.7 h).
 - Baseline to beat: panel24 v1 = 11/24.
-- Nothing is running on Kaggle. GPU used this week: ~4 h.
-- Next step, exactly: `kaggle kernels push -p kaggle/panel24` (v2, ~1.7 GPU h); then compare with v1 on
-  resolved, early text-ends, and raw `<|tool_call>` text per run (see the check in the panel24 analysis).
+- Next step, exactly: `kaggle kernels output omidhaghverdi/g4-panel24-31b -p runs/g4-panel24-31b-v2`;
+  `python3 tools/trace_summary.py runs/g4-panel24-31b-v2/results/agent/traces`; compare with v1 on resolved,
+  `ended_with_text` before the cap, and `raw_toolcall_text`.
 
 ## Results
 
