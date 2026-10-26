@@ -1,20 +1,22 @@
 # Status
 
 ## Latest
-**2026-10-26 21:45 UTC = 22:45 Rome** (branch `main-vfhxfs`). Times here are UTC; the user is in Rome (UTC+1).
-- Working mode: the user is asleep and asked for 5 milestones in a row (no submission without their yes).
-  Done so far: (1) submission build tool, (2) panel24 v2 collected, (3) max_output_tokens 8192 -> 4096
-  (caps a runaway at ~115 s; validated, kit refreshed; too rare to measure on a panel),
-  (4) never-solved task analysis (Results).
-- panel24 v2 (tool-call wording fix): **11/24 again** (rich 5, fastapi 6), 241 s/task. The fix works
-  mechanically: raw tool-call text 16 msgs in 4 runs -> 2 msgs in 2 runs, and no early text endings (rich_3894
-  and fastapi_11194, lost that way in v1, are now solved). Net zero because other tasks flipped: union v1+v2 =
-  14/24, solved both times = 8/24.
-- New, rare: a stall where one generation runs ~200 s to the cap (fastapi_14458 v2: last call at 66 s;
-  rich_3480 v1: 175 s), 2/72 panel runs. Matches 8192 max_output_tokens at ~36 tok/s (~228 s).
-- Nothing is running on Kaggle. GPU used this week: ~5.7 h.
-- Next step, exactly: prompt: edit first, verify after (no repro/probe script before the first edit); new
-  validation errors use the same mechanism as the neighbouring checks. Then panel24 v3.
+**2026-10-26 ~22:00 UTC = 23:00 Rome** (branch `main-vfhxfs`). Times here are UTC; the user is in Rome (UTC+1).
+- Working mode: one milestone per message. The user (asleep) asked for 5 in a row; all 5 done:
+  1. `tools/build_submission.py`; `dist/submission.zip` validates with adk-submission 0.2.13 (stray
+     `__pycache__` found and removed). NOT submitted: needs the user's explicit yes.
+  2. panel24 v2 (tool-call wording): 11/24 again; malformed tool-call text 16 -> 2 msgs, no early endings.
+  3. max_output_tokens 8192 -> 4096 (a runaway generation ate ~200 s in 2/72 runs).
+  4. Failure analysis: 31/72 runs end with no patch although 26 had the gold file open by ~15 s; probe/repro
+     scripts take 45% of their time. 2 never-solved tasks are unwinnable/ambiguous from the issue text.
+  5. Prompt: edit first, verify after (no scripts before the first edit); new checks use the neighbouring
+     mechanism (assert vs raise). Kit refreshed and checked; **panel24 v3 launched ~22:00 UTC (~1.7 GPU h)**.
+- Baseline to beat: 11/24 (v1 and v2). Run-to-run noise is about +-2 tasks.
+- GPU used this week: ~7.4 h incl. v3, of ~15.
+- Next step, exactly: `kaggle kernels output omidhaghverdi/g4-panel24-31b -p runs/g4-panel24-31b-v3`;
+  trace_summary; compare resolved, no-patch runs, first-edit time and probe-script share with v1/v2.
+  If v3 >= 12/24 with fewer no-patch runs, rebuild `dist/submission.zip` and ask the user about a first LB
+  submission.
 
 ## Results
 
