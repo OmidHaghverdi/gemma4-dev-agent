@@ -1,14 +1,18 @@
 # Status
 
 ## Latest
-**2026-10-26 21:50 UTC = 22:50 Rome** (branch `main-vfhxfs`). Times here are UTC; the user is in Rome (UTC+1).
+**2026-10-26 21:43 UTC = 22:43 Rome** (branch `main-vfhxfs`). Times here are UTC; the user is in Rome (UTC+1).
 - Working mode: the user asked for the next 10 milestones in a row (no submission without their yes).
   Plan: (1) compare_runs tool, (2) collect panel24 v3, (3) E4B agent variant, (4) E4B panel run, (5) collect E4B,
   (6) distillation-data extractor, (7) time-cap projection, (8-10) from results.
-- Milestone 1 done: `tools/compare_runs.py`. v1 vs v2 health: no-patch 10 -> 8, early text endings 2 -> 0,
-  raw tool-call msgs 16 -> 2, probe-script time share 42% -> 35%, median first edit 130 -> 122 s.
-- Running on Kaggle: `g4-panel24-31b` v3 (edit-first prompt + 4096 output cap), started 21:38 UTC, ~23:20 UTC.
-- Next step, exactly: E4B agent variant (CPU) while v3 runs.
+- Done: (1) `tools/compare_runs.py`; (3) E4B variant: `tools/make_variant.py` (model swap +
+  max_tool_calls 80), kit now holds `agent/` and `agent_e4b/` (`sh tools/refresh_kit.sh`), runner picks one via
+  `AGENT_NAME`, `build_submission.py --variant e4b` -> `dist/submission_e4b.zip` validates;
+  (4) launched `g4-panel24-e4b` (same 24 tasks, E4B), 21:42 UTC.
+- Running on Kaggle (both at once): `g4-panel24-31b` v3 (edit-first, since 21:38 UTC, ~1.7 h) and
+  `g4-panel24-e4b` v1 (since 21:42 UTC, est. ~1 h). GPU this week incl. both: ~8.4 h of ~15.
+- Next step, exactly: distillation-data extractor (CPU) while both run; then collect both with
+  `kaggle kernels output omidhaghverdi/<name> -p runs/<name>[-vN]` and `python3 tools/compare_runs.py ...`.
 
 ## Results
 
