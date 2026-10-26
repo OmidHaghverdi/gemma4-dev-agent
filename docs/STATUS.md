@@ -3,7 +3,10 @@
 ## Latest
 **2026-10-26 21:43 UTC = 22:43 Rome** (branch `main-vfhxfs`). Times here are UTC; the user is in Rome (UTC+1).
 - Working mode: the user asked for the next 10 milestones in a row (no submission without their yes), and
-  wants the batch progress % reported with each finished milestone. **Batch progress: 5/10 (50%).**
+  wants the **overall** progress % reported with each finished milestone. Batch: 5/10.
+- **Overall progress: ~40%** (PLAN phases, weighted): 0 setup 10% x 80% (no LB anchor yet; 72/129 sound
+  vs >=120 target) + 1 tools 15% x 100% + 2 31B harness 35% x 40% (fixes in, score flat at 11/24, no LB, grid
+  partly done) + 3 E4B 25% x 15% (variant + first run, no LoRA) + 4 selection 15% x 0%. 37 days to Dec 2.
   Plan: (1) compare_runs tool, (2) collect panel24 v3, (3) E4B agent variant, (4) E4B panel run, (5) collect E4B,
   (6) distillation-data extractor, (7) time-cap projection, (8-10) from results.
 - Done: (1) `tools/compare_runs.py`; (3) E4B variant: `tools/make_variant.py` (model swap +
