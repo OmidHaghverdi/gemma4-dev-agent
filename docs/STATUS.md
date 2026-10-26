@@ -3,8 +3,8 @@
 ## Latest
 **2026-10-26 21:43 UTC = 22:43 Rome** (branch `main-vfhxfs`). Times here are UTC; the user is in Rome (UTC+1).
 - Working mode: the user asked for the next 10 milestones in a row (no submission without their yes), and
-  wants the **overall** progress % reported with each finished milestone. Batch: 5/10.
-- **Overall progress: ~40%** (PLAN phases, weighted): 0 setup 10% x 80% (no LB anchor yet; 72/129 sound
+  wants the **overall** progress % reported with each finished milestone. Batch: 6/10.
+- **Overall progress: ~43%** (E4B phase 15% -> 25% after its first measured run). Previous: ~40% (PLAN phases, weighted): 0 setup 10% x 80% (no LB anchor yet; 72/129 sound
   vs >=120 target) + 1 tools 15% x 100% + 2 31B harness 35% x 40% (fixes in, score flat at 11/24, no LB, grid
   partly done) + 3 E4B 25% x 15% (variant + first run, no LoRA) + 4 selection 15% x 0%. 37 days to Dec 2.
   Plan: (1) compare_runs tool, (2) collect panel24 v3, (3) E4B agent variant, (4) E4B panel run, (5) collect E4B,
@@ -17,6 +17,9 @@
   run per task). From the 4 panel runs: 30 resolved -> 11 tasks kept (fastapi 6, rich 5) in data/sft/ (gitignored).
   Far too few for a LoRA; needs a 31B data run over all 72 sound tasks and the public kit (license unchecked).
   (7) time-cap projection (Results): 5.0 min is the most the 10.5 h rule allows; config stays at 4.5 (user decision).
+  (5) **E4B panel24: 5/24 (21%)**, 118 s/task (projected 3.9 h/120), 0 timeouts, 0 raw tool-call text. It always
+  submits, after ~13 calls (median first edit 52 s) and rarely runs tests: it leaves ~150 s unused. Next lever for
+  E4B: require tests.py before submit_patch (E4B-only prompt overlay).
 - Running on Kaggle (both at once): `g4-panel24-31b` v3 (edit-first, since 21:38 UTC, ~1.7 h) and
   `g4-panel24-e4b` v1 (since 21:42 UTC, est. ~1 h). GPU this week incl. both: ~8.4 h of ~15.
 - Next step, exactly: collect both runs when done with
@@ -31,6 +34,10 @@
 | v2 (URL strip, stemming, path words, split fix) | 55.8 | 74.4 | **82.2** | 86.8 | 81.2 | 79.1 |
 
 In-sample repos, so expect less on the private test repos. Bar was 61%, so loc.py ships.
+
+### E4B panel24 v1 (same prompt as 31B v3, max_tool_calls 80): 5/24
+Solved: fastapi 9425 14301 14458, rich 3894 3905 (fastapi_14458 was not solved by 31B v2). Union with 31B v2: 12/24.
+Mean 118 s/task, no cap timeouts, every run called submit_patch.
 
 ### Time-cap projection (panel24 v1+v2, 48 task runs)
 46% of runs hit the 4.5 min cap; non-capped runs average 216 s; capped runs take cap + 5 s.
