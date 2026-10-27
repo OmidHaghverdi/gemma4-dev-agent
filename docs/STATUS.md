@@ -1,6 +1,14 @@
 # Status
 
 ## Latest
+**2026-10-27 13:21 UTC = 14:21 Rome**
+- Tried to launch `kaggle/terse10` (31b-terse on the 10 terse panel24 tasks; baseline 10/30 over 3 runs):
+  **refused, "Maximum weekly GPU quota of 30.00 hours reached"**. Kaggle counts our 4xL4 runs at more than
+  our wall-clock estimate (we had ~13 h): quota is fully spent. Notebook is committed, ready for the reset.
+- Plan without GPU (user: "one by one"): (1) LB submissions as the eval (scorer compute is not our quota;
+  1/day, one pending), (2) terse10 at the reset, (3) loc.py tuned for terse issues on a Kaggle CPU notebook,
+  (4) E4B LoRA data from the public kit (license check) + MLX on the Mac, (5) paper track (decide by Nov 5).
+
 **2026-10-27 13:10 UTC = 14:10 Rome**
 - LB 57691033 still PENDING (~7 h in queue).
 - Milestone: **why 10 panel24 tasks are never solved** (31B v3, t1024, cap5):
