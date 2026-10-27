@@ -1,7 +1,7 @@
 """Generate a submission variant from agent/ so prompts and skills stay in one place.
 
 usage: python3 tools/make_variant.py VARIANT OUT_DIR
-VARIANT "31b" copies agent/ unchanged; "e4b" swaps the model, the budget and
+VARIANT "31b" copies agent/ unchanged; "31b-t1024" halves the thinking budget; "e4b" swaps the model, the budget and
 parts of prompts/system.md below (each old text must occur exactly once).
 """
 import os
@@ -32,6 +32,8 @@ VARIANTS = {
         ("No scripts before the first edit; at most two after it.",
          "No scripts before the first edit; after it, /tmp/check.py and up to three reruns or variants."),
     ]},
+    # panel24-31b v3: long thinking steps (~2k tokens, ~60 s) are 64% of the time in no-patch runs.
+    "31b-t1024": {"thinking_budget": 1024},
 }
 
 
@@ -46,6 +48,12 @@ def main():
         s = open(p).read()
         s, n = re.subn(r"(?m)^model: .*$", f"model: {over['model']}", s)
         assert n == 1, "agent.yaml must have exactly one top-level model line"
+        open(p, "w").write(s)
+    if "thinking_budget" in over:
+        p = os.path.join(out, "configs", "sampling.yaml")
+        s = open(p).read()
+        s, n = re.subn(r"(?m)^(\s+thinking_budget:) .*$", rf"\g<1> {over['thinking_budget']}", s)
+        assert n == 1, "sampling.yaml must have exactly one thinking_budget"
         open(p, "w").write(s)
     if "prompt" in over:
         p = os.path.join(out, "prompts", "system.md")

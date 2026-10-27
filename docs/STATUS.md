@@ -10,6 +10,12 @@
 3. Done: both variants compile with adk-submission 0.2.13 (scratch zips, `dist/` untouched). `compare_runs.py`
    gains `check_after_edit` (runs with a /tmp check after the first edit) and `submit_tests_red` (submitted
    while the last tests.py run failed). Baseline: 31B v3 15 / 2, E4B v2 0 / 13.
+4. Done: why 31B v3 has 7/24 no-patch runs. All 7 hit the cap with **no edit at all**, though loc.py
+   pointed at the right file at ~10 s. Time goes to a few **long thinking steps** (>25 s, ~50 s each, ~6-7k
+   chars of thought = ~2k tokens, i.e. at the 2048 thinking cap): 64% of the time in no-patch runs (45% in
+   patched runs), 3-4 such steps per run. Also: 0 `get_status` calls in 24 runs, and rich_3935 still ran 5
+   probe scripts before any edit. Next lever: thinking_budget 2048 -> 1024 halves those steps (~25 s).
+   The 12-task test in Oct (v2, 4/12 vs 4/12) was too small to tell.
 
 **2026-10-27 06:05 UTC = 07:05 Rome** (new session took over; milestone mode: one per "continue")
 - LB submission 57691033 still PENDING.
