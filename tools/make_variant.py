@@ -1,7 +1,8 @@
 """Generate a submission variant from agent/ so prompts and skills stay in one place.
 
 usage: python3 tools/make_variant.py VARIANT OUT_DIR
-VARIANT "31b" copies agent/ unchanged; "e4b" swaps the model and the budget below.
+VARIANT "31b" copies agent/ unchanged; "e4b" swaps the model, the budget and
+parts of prompts/system.md below (each old text must occur exactly once).
 """
 import os
 import re
@@ -13,7 +14,24 @@ VARIANTS = {
     "31b": {},
     # E4B decodes several times faster (public runs: ~1.8 min/task), so it gets
     # more tool calls inside the same 4.5 min cap.
-    "e4b": {"model": "gemma-4-e4b-it-qat-w4a16-ct", "max_tool_calls": 80},
+    "e4b": {"model": "gemma-4-e4b-it-qat-w4a16-ct", "max_tool_calls": 80, "prompt": [
+        # panel24-e4b-v2: right file in 14/21 patches but 2 resolved. E4B guessed a fix, never
+        # wrote a check script (31B: ~3/task), submitted after ~114 of 270 s, once with tests failing.
+        ("2. Understand the cause from the code you read.",
+         "2. Understand the cause from the code you read. Before editing, write one sentence: which input"
+         " triggers the bug, which line mishandles it, and what the issue says should happen instead."),
+        ("4. Verify: `python3 /tmp/t/tests.py` on the changed file, and at most two short scripts in /tmp."
+         " Fix any regressions you caused.",
+         "4. Verify, always (you are fast: most tasks leave you over 2 minutes here):\n"
+         "   a. Write ONE check script that runs the issue's example and asserts the result the issue expects:"
+         " `run_command` with `cat > /tmp/check.py <<'EOF'` ... `EOF` then `python3 /tmp/check.py`."
+         " Existing tests passing does not prove the issue is fixed; this check does.\n"
+         "   b. `python3 /tmp/t/tests.py path/to/changed_file.py`.\n"
+         "   c. If the check or a test fails, your fix is wrong or incomplete: fix the source and rerun both."
+         " Never submit while they fail, unless under 25% of the budget is left."),
+        ("No scripts before the first edit; at most two after it.",
+         "No scripts before the first edit; after it, /tmp/check.py and up to three reruns or variants."),
+    ]},
 }
 
 
@@ -28,6 +46,13 @@ def main():
         s = open(p).read()
         s, n = re.subn(r"(?m)^model: .*$", f"model: {over['model']}", s)
         assert n == 1, "agent.yaml must have exactly one top-level model line"
+        open(p, "w").write(s)
+    if "prompt" in over:
+        p = os.path.join(out, "prompts", "system.md")
+        s = open(p).read()
+        for old, new in over["prompt"]:
+            assert s.count(old) == 1, f"system.md must contain exactly once: {old[:60]}"
+            s = s.replace(old, new)
         open(p, "w").write(s)
     for key in ("max_time_minutes", "max_tool_calls", "max_turns", "timeout_seconds"):
         if key in over:
