@@ -1,6 +1,19 @@
 # Status
 
 ## Latest
+**2026-10-27 20:10 UTC = 21:10 Rome**
+- LB 57691033 still PENDING (~14 h in queue).
+- Milestone: **loc.py v3 for terse issues** (CPU only). Local bench on the 46 terse sound tasks (snapshots
+  fetched to scratch, .py only): Hit@1/3/5 46/67/76% -> 48/72/78%. Changes: fastapi docs tasks ("📝 ...") now
+  search `docs_src/` (their gold patches edit tutorials the tests import: 2 of 3 found); plain query words
+  equal to a function name get +4 on terse (<300 chars) queries. A first version applied both to every query
+  and cost 2 tasks at Hit@1 on the full set, so both are now gated. Full 129-task bench (Kaggle CPU):
+  56.6/76.0/82.9/88.4 vs v2 55.8/74.4/82.2/86.8. Shipped in agent/ (both variants via the kit); the
+  candidate zip is rebuilt.
+- Remaining terse misses are not localisation: e.g. "preserve newlines", "fix fonts", "empty with end" name
+  no symbol. The 31b-terse prompt (edit early) is the lever there; it waits for GPU.
+- **Overall progress: ~54%**.
+
 **2026-10-27 13:21 UTC = 14:21 Rome**
 - Tried to launch `kaggle/terse10` (31b-terse on the 10 terse panel24 tasks; baseline 10/30 over 3 runs):
   **refused, "Maximum weekly GPU quota of 30.00 hours reached"**. Kaggle counts our 4xL4 runs at more than
@@ -173,6 +186,7 @@
 |---|---|---|---|---|---|---|
 | v1 | 48.8 | 62.0 | 70.5 | 79.8 | 62.5 | 70.1 |
 | v2 (URL strip, stemming, path words, split fix) | 55.8 | 74.4 | **82.2** | 86.8 | 81.2 | 79.1 |
+| v3 (docs_src on docs titles, word = symbol boost on terse queries) | **56.6** | **76.0** | **82.9** | **88.4** | 79.2 | 82.1 |
 
 In-sample repos, so expect less on the private test repos. Bar was 61%, so loc.py ships.
 
