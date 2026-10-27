@@ -6,6 +6,7 @@ kaggle/kit/agent/
 kaggle/kit/agent_e4b/
 kaggle/kit/agent_t1024/
 kaggle/kit/agent_cap5/
+kaggle/kit/agent_terse/
 # Notebook outputs pulled back from Kaggle
 runs/
 # Secrets

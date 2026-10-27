@@ -1,6 +1,23 @@
 # Status
 
 ## Latest
+**2026-10-27 13:10 UTC = 14:10 Rome**
+- LB 57691033 still PENDING (~7 h in queue).
+- Milestone: **why 10 panel24 tasks are never solved** (31B v3, t1024, cap5):
+  - 3 never get any patch: rich_3521 "Segment.split_cells fix", rich_3935 "fix for padding width",
+    rich_4076 "preserve newlines": each issue is ~75 chars + a link the agent cannot open.
+  - 2 edit the wrong file every time: fastapi_13920 (_compat/shared.py vs dependencies/utils.py),
+    rich_3944 ("fix fonts").
+  - 2 hit the gold file every time but fail: fastapi_14258 (FastAPIError vs assert), fastapi_14479
+    (message text the tests do not use: unwinnable).
+  - **Terse issues are common**: <300 chars in 46/103 sound tasks (<150: 30). Solve rate on panel24 over 3
+    runs: terse 33% (10 tasks) vs detailed 64% (14 tasks). Biggest gap found so far.
+- Built (not run): variant `31b-terse` adds one paragraph to workflow step 2: no more detail exists, read the
+  named function and its tests, pick the most likely edge-case defect, edit by call 10. Kit dir
+  `agent_terse` on the next refresh. Test plan for the GPU reset: data79 baseline first (includes ~36 terse
+  tasks), then `31b-terse` on all 46 terse sound tasks (~3 h) and compare on the same tasks.
+- **Overall progress: ~53%** (31B 50 -> 53%: largest remaining failure class identified, fix ready).
+
 **2026-10-27 12:45 UTC = 13:45 Rome**
 - LB 57691033 still PENDING (6.5 h in queue).
 - Milestone: **31B data run ready to launch** (not launched: GPU ~13.2/15 h this week). Notebook

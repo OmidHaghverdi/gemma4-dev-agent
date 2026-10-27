@@ -32,6 +32,16 @@ VARIANTS = {
         ("No scripts before the first edit; at most two after it.",
          "No scripts before the first edit; after it, /tmp/check.py and up to three reruns or variants."),
     ]},
+    # Terse issues (<300 chars, e.g. "preserve newlines" + a link) are 46/103 sound tasks; 31B solves
+    # 33% of them vs 64% of detailed ones, mostly by running out of time with no edit.
+    "31b-terse": {"prompt": [
+        ("3. Edit the source.",
+         "   If the issue is only a title or a sentence plus a link you cannot open, no more detail exists."
+         " Read the named function and its existing tests, pick the most likely defect (edge cases: empty"
+         " input, trailing newline, off-by-one, wide characters, None, a missing branch next to similar"
+         " ones) and edit by call 10. A guessed fix can pass the hidden tests; no edit never does.\n"
+         "3. Edit the source."),
+    ]},
     # Time-cap test: 5.0 min is the most the 10.5 h rule allows (STATUS "Time-cap projection").
     "31b-cap5": {"max_time_minutes": 5.0},
 }
