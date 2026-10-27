@@ -127,13 +127,16 @@ def main():
         print(__doc__)
         sys.exit(2)
     # Docs tasks ("📝 Update docs about ...") change docs_src/ examples that the hidden tests import.
-    docs_mode = bool(re.search(r"📝|\bdocs?\b|documentation|tutorial", text, re.I))
+    # Only the title decides: detailed issues often mention docs in passing.
+    title = text.strip().split("\n", 1)[0]
+    docs_mode = "📝" in title or bool(re.search(r"\bdocs?\b|documentation|tutorial", title, re.I))
+    terse = len(text.strip()) < 300
     text = clean_query(text)
 
     q_tokens = Counter(tokenize(text))
     q_ids = query_identifiers(text)
     # Plain words can name a symbol too ("proxy isatty", "infinite loop in append").
-    q_words = {w for w in re.findall(r"\b[a-z_][a-z0-9_]{3,}\b", text) if w not in STOP}
+    q_words = {w for w in re.findall(r"\b[a-z_][a-z0-9_]{3,}\b", text) if w not in STOP} if terse else set()
     mentioned_paths = set(re.findall(r"[\w/]+\.py", text))
     frames = set(re.findall(r'File "[^"]*?([\w/]+\.py)", line \d+', text))
 
