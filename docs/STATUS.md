@@ -6,6 +6,11 @@
   (sha256 d5374c94bd4b..., agent at commit 1792cf4 = 31B v3: edit-first prompt, loc.py v2, 4096 output cap;
   panel24 12/24). Re-checked before submitting: same hash as validated, compiles, 0/1 used today.
   Expect the score in ~14-33 h (queue). Note the scorer's total runtime when it lands (time-cap calibration).
+- Batch milestone 10 done: E4B panel24 v2 (loc.py args fix): **2/24** (v1: 5/24). loc.py calls 24 ok / 0 failed
+  (v1: 16/28 failed). Union v1+v2 = 6, solved in both = 1: E4B is very noisy here and localisation is not
+  its limit. Batch 10/10 complete.
+- **Overall progress: ~46%** (setup phase 80% -> 95% with the first LB submission).
+- Next: wait for the LB score; meanwhile look at why E4B's fixes are wrong (it reaches the gold file now).
 
 ### Earlier (2026-10-26)
 **2026-10-26 21:43 UTC = 22:43 Rome** (branch `main-vfhxfs`). Times here are UTC; the user is in Rome (UTC+1).
