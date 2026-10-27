@@ -1,6 +1,18 @@
 # Status
 
 ## Latest
+**2026-10-27 12:40 UTC = 13:40 Rome** (milestone mode, one per "continue")
+- LB 57691033 still PENDING (submitted 05:57 UTC). Only one scoring run can be pending, so the next
+  submission waits for it anyway; 0/1 left today.
+- Milestone: **next submission ready** (not submitted). `dist/submission.zip` = thinking-1024 agent, sha256
+  0e0e0900c8ec..., commit 7aa4632, compiles. vs the pending one (1792cf4): thinking 2048 -> 1024 and the
+  tests.py fix only (panel24: 12/24 both, 223 vs 243 s/task). `build_submission.py` now also runs the phase-4
+  zip checks (no ../ or absolute paths, no symlinks, <= 3 GB) and writes `dist/<zip>.manifest.txt` (zip
+  sha256, commit, dirty flag, per-file hashes) so each LB entry maps to code.
+- Reminder from PLAN: paper track (due Nov 12, separate signup) needs a decision by Nov 5.
+- **Overall progress: ~51%** (selection phase 0 -> 5%: pre-submit checks automated).
+- Next: when 57691033 scores, record score + runtime, then ask the user about submitting this zip.
+
 **Batch of 10 milestones (user: "continue with the next 10"), 2026-10-27 06:10-09:52 UTC = 07:10-10:52 Rome**
 1. Done: E4B prompt overlay in `tools/make_variant.py` (`"prompt"`: exact-once text swaps in system.md):
    state the cause before editing; after the edit a mandatory `/tmp/check.py` running the issue's example;
