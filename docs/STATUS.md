@@ -1,6 +1,18 @@
 # Status
 
 ## Latest
+**2026-10-27 12:45 UTC = 13:45 Rome**
+- LB 57691033 still PENDING (6.5 h in queue).
+- Milestone: **31B data run ready to launch** (not launched: GPU ~13.2/15 h this week). Notebook
+  `kaggle/data79` = current agent (thinking 1024, 4.5 min) on the 79 sound tasks not in panel24 (fastapi 48,
+  rich 31), concurrency 1, mounts `g4-test-deps` (the 31 newly sound fastapi tasks need it to be graded).
+  Estimate ~5.3 h GPU (79 x ~225 s + model load). Uses: (1) with panel24-t1024 it gives a 103-task local
+  score for the shipped config (noise ~+-2 instead of +-2 on 24); (2) resolved traces for the E4B LoRA via
+  `tools/extract_sft.py` (expect ~40-50 tasks). Launch at the weekly GPU reset:
+  `kaggle kernels push -p kaggle/data79`.
+- **Overall progress: ~52%** (E4B 30 -> 33%: LoRA data run prepared).
+- Next: LB score when it lands; then the data run after the reset.
+
 **2026-10-27 12:40 UTC = 13:40 Rome** (milestone mode, one per "continue")
 - LB 57691033 still PENDING (submitted 05:57 UTC). Only one scoring run can be pending, so the next
   submission waits for it anyway; 0/1 left today.
