@@ -8,8 +8,9 @@ traces/, logs/, patches/) plus a compact report.csv.
 Setup mirrors the official Getting Started notebook.
 """
 MODE = "gold"
-TASK_IDS = ['fastapi_11355', 'fastapi_12942', 'fastapi_13207', 'fastapi_13713', 'fastapi_13786', 'fastapi_14077', 'fastapi_14099', 'fastapi_14186', 'fastapi_14246', 'fastapi_14262', 'fastapi_14266', 'fastapi_14297', 'fastapi_14303', 'fastapi_14349', 'fastapi_14356', 'fastapi_14360', 'fastapi_14361', 'fastapi_14371', 'fastapi_14430', 'fastapi_14455', 'fastapi_14459', 'fastapi_14482', 'fastapi_14485', 'fastapi_14512', 'fastapi_14583', 'fastapi_14605', 'fastapi_14609', 'fastapi_14791', 'fastapi_14851', 'fastapi_14953', 'fastapi_14962', 'fastapi_14964', 'fastapi_14978', 'fastapi_15023', 'fastapi_15030', 'fastapi_15745', 'fastapi_15763', 'fastapi_15785', 'httpx_3672', 'requests_6589', 'requests_6592', 'requests_6629', 'requests_6644', 'requests_6757', 'requests_7205', 'requests_7309', 'requests_7315', 'requests_7328', 'requests_7427', 'requests_7433', 'requests_7502', 'requests_7505', 'rich_3064', 'rich_3130', 'rich_3296', 'rich_3469', 'rich_3486']  # None = all tasks
+TASK_IDS = None  # None = all tasks
 CONCURRENCY = 4
+AGENT_NAME = "agent"  # dir inside the g4-agent-kit dataset: agent (31B) or agent_e4b
 
 import asyncio
 import glob
@@ -42,7 +43,7 @@ def find_one(pattern):
 
 WHEELHOUSE = find_one("/kaggle/input/**/gemma-4-developer-agent-wheelhouse")
 DATA_DIR = find_one("/kaggle/input/**/tasks.jsonl").parent
-AGENT_SRC = find_one("/kaggle/input/**/g4-agent-kit/**/agent.yaml").parent
+AGENT_SRC = find_one(f"/kaggle/input/**/g4-agent-kit/**/{AGENT_NAME}/agent.yaml").parent
 WORK = Path("/kaggle/working")
 RESULTS = WORK / "results" / MODE
 print("wheelhouse:", WHEELHOUSE, "\ndata:", DATA_DIR, "\nagent:", AGENT_SRC, flush=True)
@@ -63,6 +64,15 @@ for w in WHEELHOUSE.glob("*.whl"):
         os.symlink(w, tmp_whl / name)
 subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--no-deps", "--force-reinstall",
                 *sorted(map(str, tmp_whl.glob("*.whl")))], check=True)
+# Test-only packages missing from the Kaggle image (inline_snapshot in 61 fastapi test files,
+# dirty_equals in 33). Optional dataset omidhaghverdi/g4-test-deps; --no-deps so pytest and
+# rich (a task repo) stay as they are.
+TEST_DEPS = sorted(glob.glob("/kaggle/input/**/g4-test-deps/**/*.whl", recursive=True))
+if TEST_DEPS:
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--no-deps", *TEST_DEPS], check=True)
+    r = subprocess.run([sys.executable, "-c", "import inline_snapshot, dirty_equals"],
+                       capture_output=True, text=True)
+    print("test deps:", "ok" if r.returncode == 0 else r.stderr.strip()[-300:], flush=True)
 for name in ("LiteLLM", "litellm", "httpx", "httpcore", "openai", "urllib3", "opentelemetry"):
     logging.getLogger(name).setLevel(logging.WARNING)
 

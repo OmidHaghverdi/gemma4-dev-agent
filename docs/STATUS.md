@@ -19,6 +19,10 @@
 5. Done: variant `31b-t1024` (make_variant `thinking_budget`), kit dir `agent_t1024`, notebook
    `kaggle/panel24-t1024`, launched 06:18 UTC (~1.7 h). Token math from v3 traces: 30/452 steps exceed
    ~1.1k tokens; capping saves ~15% of output tokens (~26 s/task), so expect a modest speed-up.
+6. In progress: practice notebooks can now install the missing test-only packages. Private dataset
+   `omidhaghverdi/g4-test-deps` (inline_snapshot 0.36.1, dirty_equals 0.11, asttokens, executing; --no-deps so
+   pytest/rich stay as they are), optional install in `kaggle/runner.py`. Gold check v3 (CPU, all 129 tasks)
+   launched with it to see how many of the 57 unsound tasks become sound (target >= 120).
 
 **2026-10-27 06:05 UTC = 07:05 Rome** (new session took over; milestone mode: one per "continue")
 - LB submission 57691033 still PENDING.

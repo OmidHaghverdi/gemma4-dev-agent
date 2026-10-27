@@ -64,6 +64,15 @@ for w in WHEELHOUSE.glob("*.whl"):
         os.symlink(w, tmp_whl / name)
 subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--no-deps", "--force-reinstall",
                 *sorted(map(str, tmp_whl.glob("*.whl")))], check=True)
+# Test-only packages missing from the Kaggle image (inline_snapshot in 61 fastapi test files,
+# dirty_equals in 33). Optional dataset omidhaghverdi/g4-test-deps; --no-deps so pytest and
+# rich (a task repo) stay as they are.
+TEST_DEPS = sorted(glob.glob("/kaggle/input/**/g4-test-deps/**/*.whl", recursive=True))
+if TEST_DEPS:
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--no-deps", *TEST_DEPS], check=True)
+    r = subprocess.run([sys.executable, "-c", "import inline_snapshot, dirty_equals"],
+                       capture_output=True, text=True)
+    print("test deps:", "ok" if r.returncode == 0 else r.stderr.strip()[-300:], flush=True)
 for name in ("LiteLLM", "litellm", "httpx", "httpcore", "openai", "urllib3", "opentelemetry"):
     logging.getLogger(name).setLevel(logging.WARNING)
 
