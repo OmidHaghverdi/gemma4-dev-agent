@@ -1,6 +1,13 @@
 # Status
 
 ## Latest
+**2026-10-27 05:58 UTC = 06:58 Rome**
+- **First LB submission made** with the user's explicit approval: ref 57691033, `dist/submission.zip`
+  (sha256 d5374c94bd4b..., agent at commit 1792cf4 = 31B v3: edit-first prompt, loc.py v2, 4096 output cap;
+  panel24 12/24). Re-checked before submitting: same hash as validated, compiles, 0/1 used today.
+  Expect the score in ~14-33 h (queue). Note the scorer's total runtime when it lands (time-cap calibration).
+
+### Earlier (2026-10-26)
 **2026-10-26 21:43 UTC = 22:43 Rome** (branch `main-vfhxfs`). Times here are UTC; the user is in Rome (UTC+1).
 - Working mode: the user asked for the next 10 milestones in a row (no submission without their yes), and
   wants the **overall** progress % reported with each finished milestone. Batch: 9/10 (milestone 9 = E4B v2 launched; 10 = collect it).
