@@ -1,7 +1,7 @@
 """Generate a submission variant from agent/ so prompts and skills stay in one place.
 
 usage: python3 tools/make_variant.py VARIANT OUT_DIR
-VARIANT "31b" copies agent/ unchanged; "31b-t1024" halves the thinking budget; "e4b" swaps the model, the budget and
+VARIANT "31b" copies agent/ unchanged; "31b-cap5" raises the time cap to 5 min; "e4b" swaps the model, the budget and
 parts of prompts/system.md below (each old text must occur exactly once).
 """
 import os
@@ -32,8 +32,8 @@ VARIANTS = {
         ("No scripts before the first edit; at most two after it.",
          "No scripts before the first edit; after it, /tmp/check.py and up to three reruns or variants."),
     ]},
-    # panel24-31b v3: long thinking steps (~2k tokens, ~60 s) are 64% of the time in no-patch runs.
-    "31b-t1024": {"thinking_budget": 1024},
+    # Time-cap test: 5.0 min is the most the 10.5 h rule allows (STATUS "Time-cap projection").
+    "31b-cap5": {"max_time_minutes": 5.0},
 }
 
 

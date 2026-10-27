@@ -30,6 +30,11 @@
    and mean time stayed ~117 s of 270. In 4 of 8 runs with a check, E4B submitted with the check failing,
    against the prompt. Verdict: prompt-only E4B tops out far below 31B (3-5 vs 12/24); E4B work pauses until
    a LoRA (needs a 31B data run over the 103 sound tasks for traces). The overlay stays in the e4b variant.
+8. Done: **31B thinking_budget 1024: 12/24** (= v3 at 2048; 11 tasks in common), mean 223 vs 243 s/task,
+   no-patch 4 vs 7, cap timeouts 9 vs 10, median first edit 102 vs 115 s, submits with red tests 0 vs 2.
+   Same score, 8% faster: **adopted as the default** in `agent/configs/sampling.yaml` (the e4b variant inherits
+   it). Projection at 4.5 min: 120 x (223 + 57 s scorer overhead) = 9.3 h. The `31b-t1024` variant is
+   replaced by `31b-cap5` (time cap 5.0 min) to test what the saved time buys.
 
 **2026-10-27 06:05 UTC = 07:05 Rome** (new session took over; milestone mode: one per "continue")
 - LB submission 57691033 still PENDING.

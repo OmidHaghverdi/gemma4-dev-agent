@@ -1,4 +1,4 @@
-{"id": "omidhaghverdi/g4-panel24-t1024", "title": "g4-panel24-t1024", "code_file": "g4-panel24-t1024.py",
+{"id": "omidhaghverdi/g4-panel24-cap5", "title": "g4-panel24-cap5", "code_file": "g4-panel24-cap5.py",
  "language": "python", "kernel_type": "script", "is_private": true, "enable_gpu": true,
  "enable_tpu": false, "enable_internet": false,
  "dataset_sources": ["metric/gemma-4-developer-agent-wheelhouse", "omidhaghverdi/g4-agent-kit"],

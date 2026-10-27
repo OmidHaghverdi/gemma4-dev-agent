@@ -1,7 +1,8 @@
 # Thinking on with summaries kept: turning either off cost 15-22 points in
 # public ablations (discussion 746250). Budget 2048 matched 4096 there and is
-# faster. Temperature 1.0 tied 0.4 and beat 0.2. Our A/B (panel v1 vs v2): 1024 gave the
-# same 4/12 and no speed-up; mean step output is ~300 tokens, so the cap rarely binds.
+# faster. Temperature 1.0 tied 0.4 and beat 0.2. 1024 on panel24 (Oct 27): same 12/24 as 2048
+# (11 tasks in common), 223 vs 243 s/task, no-patch 4 vs 7: the ~2k-token thinking steps were
+# the ones that ran the clock out.
 temperature: 1.0
 top_p: 0.95
 # 8192 let a runaway generation eat ~200 s of the 4.5 min cap (2/72 panel runs;
@@ -9,4 +10,4 @@ top_p: 0.95
 max_output_tokens: 4096
 thinking_config:
   include_thoughts: true
-  thinking_budget: 2048
+  thinking_budget: 1024
