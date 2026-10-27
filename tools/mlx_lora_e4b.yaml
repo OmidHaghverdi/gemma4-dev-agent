@@ -1,0 +1,25 @@
+# mlx-lm LoRA config for the E4B distillation track (see docs/MAC_LORA.md).
+# usage: mlx_lm.lora -c tools/mlx_lora_e4b.yaml   (paths are relative to the repo root)
+model: models/gemma-4-E4B-it-qat-4bit   # local copy, chat template patched by sft_to_mlx.py
+train: true
+data: data/mlx                           # train.jsonl / valid.jsonl from tools/sft_to_mlx.py
+adapter_path: adapters/e4b_lora
+fine_tune_type: lora
+mask_prompt: true                        # loss on the last assistant turn of each example only
+num_layers: -1                           # all layers (PLAN: q/k/v/o/gate/up/down everywhere)
+lora_parameters:
+  keys: ["self_attn.q_proj", "self_attn.k_proj", "self_attn.v_proj", "self_attn.o_proj",
+         "mlp.gate_proj", "mlp.up_proj", "mlp.down_proj"]
+  rank: 16
+  scale: 1.0                             # = PEFT lora_alpha / r with alpha 16 (mlx default is 20)
+  dropout: 0.0
+batch_size: 1
+iters: 1200                              # ~2 epochs over ~600 train examples
+learning_rate: 1.0e-4
+max_seq_length: 8192                     # must match sft_to_mlx.py --max-tokens
+grad_checkpoint: true
+steps_per_report: 10
+steps_per_eval: 100
+val_batches: -1
+save_every: 100
+seed: 0

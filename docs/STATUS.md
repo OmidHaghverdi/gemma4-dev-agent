@@ -1,6 +1,23 @@
 # Status
 
 ## Latest
+**2026-10-27 21:55 UTC = 22:55 Rome**
+- Milestone: **E4B LoRA data pipeline + Mac recipe** (no GPU used). Guide: `docs/MAC_LORA.md`.
+  - `tools/convert_kit.py`: public kit native runs -> our format. 80 of 103 kept on 50 tasks (15 loops,
+    8 failed edits/writes dropped); 101/101 scratch-path rewrites checked.
+  - `tools/extract_sft.py` fixed: it wrote `thinking` (the Gemma 4 template ignores it; it renders
+    `reasoning`/`reasoning_content`) and JSON-string arguments (the template raises on them). Our 3
+    31B panel runs give 14 tasks.
+  - `tools/sft_to_mlx.py`: one example per assistant step (mlx-lm trains only the last message), held-out
+    tasks for validation, length filter, optional template patch (thinking on, as vLLM serves).
+    Tested here with the real E4B tokenizer: 710 of 1,197 steps fit 8k tokens (602 train / 108 valid,
+    5 prefix mismatches dropped); rendering checked by eye (think line, thought channel, tool calls).
+  - `tools/mlx_lora_e4b.yaml`: r 16, scale 1.0 (mlx default is 20), all layers, q/k/v/o/gate/up/down,
+    lr 1e-4, 1,200 iters, 8k context, grad checkpointing. Base: mlx-community/gemma-4-E4B-it-qat-4bit
+    (the QAT weights the scorer serves). Not run: there is no Mac in this container.
+- Not done: MLX -> PEFT adapter export and the harness adapter rules; Kaggle eval of the adapter.
+- **Overall progress: ~57%** (E4B 36 -> 44%: data + training recipe ready).
+
 **2026-10-27 21:10 UTC = 22:10 Rome**
 - LB 57691033 still PENDING (~15 h).
 - Milestone: **public LoRA data assessed** (`dmitriigluzdov/gemma-4-serving-and-lora-verification-kit`).

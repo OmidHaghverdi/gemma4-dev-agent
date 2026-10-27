@@ -1,0 +1,70 @@
+# E4B LoRA on the Mac (MLX)
+
+Goal: distil 31B behaviour into E4B with a LoRA, for the small-model slot. Training runs on the
+Mac (M5 Pro, 24 GB) with mlx-lm, so it uses no Kaggle GPU quota. Whether it helps is measured
+afterwards on Kaggle (panel24-e4b with the adapter); a lower validation loss alone does not count
+(the public kit's own short test lowered loss but solved fewer tasks).
+
+## Data
+| source | tool | trajectories |
+|---|---|---|
+| Public kit, native 31B runs (CC BY 4.0, credit Dmitrii Gluzdov; Budget-Fit config by Wilmer E. Henao) | `tools/convert_kit.py` | 80 on 50 tasks (of 103: 15 loops, 8 failed edits/writes dropped) |
+| Our resolved 31B panel runs | `tools/extract_sft.py` | 14 tasks from panel24 v3/t1024/cap5 (more after the data79 run) |
+
+`convert_kit.py` rewrites the kit runs into our agent's format: our E4B system prompt and budget,
+a toolkit install call first, `edit_file` -> `edit.py` heredoc, `write_file` -> `cat > ...`
+(scratch scripts moved to /tmp). `sft_to_mlx.py` turns every assistant step into one example
+(mlx-lm trains only the last message of a chat example) and holds out ~10% of tasks for validation.
+
+Step lengths (system prompt + tools + history): 59% <= 8k tokens, 88% <= 12k, 97% <= 16k. The
+default 8k cut keeps 710 of 1,197 steps and drops mostly late steps (edit/test/submit). Raise it
+only if memory allows (the logits for 16k tokens over the 262k vocabulary alone are ~8 GB in bf16).
+
+All data files hold task text: keep them under `data/` (gitignored), never upload them publicly.
+
+## Steps (on the Mac, from the repo root)
+1. Environment (once):
+   ```
+   python3 -m venv .venv && source .venv/bin/activate
+   pip install "mlx-lm==0.32.2" transformers huggingface_hub kaggle
+   hf auth login            # a Hugging Face token; accept the Gemma licence on the model page first
+   ```
+2. Base model: the QAT weights the scorer serves (`gemma-4-e4b-it-qat-w4a16-ct`), as a 4-bit MLX build:
+   ```
+   hf download mlx-community/gemma-4-E4B-it-qat-4bit --local-dir models/gemma-4-E4B-it-qat-4bit
+   ```
+   (or convert `google/gemma-4-E4B-it-qat-q4_0-unquantized` with `mlx_lm.convert -q`).
+3. Data:
+   ```
+   mkdir -p data/kit data/sft
+   kaggle datasets download dmitriigluzdov/gemma-4-serving-and-lora-verification-kit \
+       -f lora_native_resolved.jsonl -p data/kit
+   python3 tools/convert_kit.py data/kit/lora_native_resolved.jsonl data/sft/kit_native.jsonl
+   # our own runs (download them first: kaggle kernels output omidhaghverdi/<kernel> -p runs/<name>)
+   python3 tools/extract_sft.py data/sft/own_31b.jsonl runs/panel24-31b runs/panel24-t1024 runs/panel24-cap5
+   python3 tools/sft_to_mlx.py models/gemma-4-E4B-it-qat-4bit data/mlx \
+       data/sft/kit_native.jsonl data/sft/own_31b.jsonl \
+       --tools data/sft/kit_native.tools.json --max-tokens 8192 --patch-template
+   ```
+   `--patch-template` makes the local model's chat template default to thinking on, as vLLM serves it.
+   Expect about `train_examples 602, valid_examples 108`.
+4. Smoke test (a few minutes; checks memory and the loss mask):
+   ```
+   mlx_lm.lora -c tools/mlx_lora_e4b.yaml --iters 20 --steps-per-eval 10 --val-batches 5
+   ```
+   On "out of memory": rerun step 3 with `--max-tokens 6144` and set `max_seq_length: 6144`.
+5. Full run (~1,200 iterations; several hours, best overnight with the Mac plugged in):
+   ```
+   mlx_lm.lora -c tools/mlx_lora_e4b.yaml
+   ```
+   Watch the validation loss every 100 steps; keep the checkpoint with the lowest one
+   (`adapters/e4b_lora/<step>_adapters.safetensors`).
+6. Quick look: generate one step with the adapter and check the tool-call format is intact:
+   `mlx_lm.generate --model models/gemma-4-E4B-it-qat-4bit --adapter-path adapters/e4b_lora --prompt "..."`.
+
+## Not done yet
+- Export the MLX adapter to PEFT format (`adapter_model.safetensors` + `adapter_config.json`,
+  `lora_alpha = scale * rank`) for vLLM, and check the harness adapter rules
+  (`swegemma.config.ALLOWED_ADAPTER_EXTENSIONS`, `adk_submission.discover_adapters`).
+- Kaggle eval: panel24-e4b with the adapter vs without (5, 2, 3 /24 so far).
+- Sweep scale 0.5 / 1.0 at inference (PLAN: alpha 8 vs 16).

@@ -4,9 +4,11 @@ usage: python3 tools/extract_sft.py OUT.jsonl runs/<a> [runs/<b> ...]
 
 Keeps resolved task runs only, drops runs with a tool call written as text or a call made
 3+ times (a loop), and keeps the shortest run (fewest tool calls) per task. Each line:
-  {"id", "repo", "source_run", "n_calls", "messages": [system, user, assistant/tool ...]}
-Assistant turns carry "thinking" (the thought summary the trace keeps; raw reasoning is not
-logged) and OpenAI-style "tool_calls"; tool turns carry the observation text.
+  {"id", "repo", "task_id", "source", "n_calls", "messages": [system, user, assistant/tool ...]}
+Assistant turns carry "reasoning" (the thought summary the trace keeps; raw reasoning is not
+logged; "reasoning" is the field the Gemma 4 chat template renders) and OpenAI-style "tool_calls"
+with dict arguments (the template rejects JSON strings); tool turns carry the observation text.
+No "tools" key: tools/sft_to_mlx.py fills the tool schemas in (--tools).
 Output goes under data/ (gitignored): it holds task text from the competition data.
 """
 import csv
@@ -30,10 +32,10 @@ def convert(trace):
             if "<|tool_call>" in text:
                 bad = True
             tcs = s.get("tool_calls") or []
-            msgs.append({"role": "assistant", "thinking": text, "content": "",
+            msgs.append({"role": "assistant", "reasoning": text, "content": "",
                          "tool_calls": [{"id": c["tool_call_id"], "type": "function",
                                          "function": {"name": c["function_name"],
-                                                      "arguments": json.dumps(c["arguments"])}}
+                                                      "arguments": c["arguments"]}}
                                         for c in tcs]})
             obs = s.get("observation") or {}
             content = obs.get("content", "") if isinstance(obs, dict) else str(obs)
@@ -63,7 +65,7 @@ def main():
             if bad:
                 stats["dropped_bad"] += 1
                 continue
-            ex = {"id": r["id"], "repo": r["repo"], "source_run": os.path.basename(run.rstrip("/")),
+            ex = {"id": r["id"], "repo": r["repo"], "task_id": r["id"], "source": "own_" + os.path.basename(run.rstrip("/")),
                   "n_calls": n, "messages": msgs}
             if r["id"] not in best or n < best[r["id"]]["n_calls"]:
                 best[r["id"]] = ex
