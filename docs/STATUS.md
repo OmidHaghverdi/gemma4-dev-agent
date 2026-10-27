@@ -35,6 +35,8 @@
    Same score, 8% faster: **adopted as the default** in `agent/configs/sampling.yaml` (the e4b variant inherits
    it). Projection at 4.5 min: 120 x (223 + 57 s scorer overhead) = 9.3 h. The `31b-t1024` variant is
    replaced by `31b-cap5` (time cap 5.0 min) to test what the saved time buys.
+9. Done: launched `g4-panel24-cap5` (thinking 1024 + 5.0 min cap) at 08:00 UTC, ~1.7 h. GPU this week
+   incl. it: ~13 h of ~15.
 
 **2026-10-27 06:05 UTC = 07:05 Rome** (new session took over; milestone mode: one per "continue")
 - LB submission 57691033 still PENDING.
