@@ -1,7 +1,7 @@
 # Status
 
 ## Latest
-**Batch of 10 milestones (user: "continue with the next 10"), started 2026-10-27 06:10 UTC = 07:10 Rome**
+**Batch of 10 milestones (user: "continue with the next 10"), 2026-10-27 06:10-09:52 UTC = 07:10-10:52 Rome**
 1. Done: E4B prompt overlay in `tools/make_variant.py` (`"prompt"`: exact-once text swaps in system.md):
    state the cause before editing; after the edit a mandatory `/tmp/check.py` running the issue's example;
    no submit while check/tests fail (unless <25% budget left). 31B output unchanged. Kit refreshed.
@@ -36,7 +36,18 @@
    it). Projection at 4.5 min: 120 x (223 + 57 s scorer overhead) = 9.3 h. The `31b-t1024` variant is
    replaced by `31b-cap5` (time cap 5.0 min) to test what the saved time buys.
 9. Done: launched `g4-panel24-cap5` (thinking 1024 + 5.0 min cap) at 08:00 UTC, ~1.7 h. GPU this week
-   incl. it: ~13 h of ~15.
+   incl. it (it queued until ~08:10, ran 99 min): **~13.2 h of ~15 used**, so no more GPU runs this week.
+10. Done: **cap 5.0 min (thinking 1024): 13/24** (+rich_3480; within the ~+-2 noise), mean 247 s/task
+   (4.5 min: 223), no-patch 6, cap timeouts 8. Projection: 120 x (247 + 57 s overhead) = 10.1 h, just under
+   the 10.5 h rule and with no margin for slower private tasks. Decision: **keep 4.5 min** until the LB run
+   gives the real scorer time; then 5.0 is a cheap +0-1 task option. `31b-cap5` variant stays for that.
+- **Batch 10/10 complete. Overall progress: ~50%** (setup 95 -> 97%: 103/129 sound; 31B 45 -> 50%: faster
+   default with the same score, cap tested; E4B 25 -> 30%: prompt-only track concluded; selection 0%).
+- LB submission 57691033 still PENDING at 09:52 UTC.
+- Next candidates: (1) record LB score + scorer runtime when it lands; (2) a submission of the thinking-1024
+   agent (needs the user's yes; `python tools/build_submission.py` rebuilds dist/submission.zip);
+   (3) next week's GPU: 31B data run over the 103 sound tasks (traces for an E4B LoRA and a bigger, less noisy
+   panel); (4) phase 4 selection plan.
 
 **2026-10-27 06:05 UTC = 07:05 Rome** (new session took over; milestone mode: one per "continue")
 - LB submission 57691033 still PENDING.
