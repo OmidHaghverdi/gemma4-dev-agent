@@ -1,6 +1,29 @@
 # Status
 
 ## Latest
+**2026-10-27 21:10 UTC = 22:10 Rome**
+- LB 57691033 still PENDING (~15 h).
+- Milestone: **public LoRA data assessed** (`dmitriigluzdov/gemma-4-serving-and-lora-verification-kit`).
+  - License OK: measurements/native trajectories CC BY 4.0, utilities Apache-2.0 (credit Dmitrii Gluzdov;
+    native runs use the Budget-Fit config by Wilmer E. Henao, Apache-2.0). The rules page text could not be
+    pulled with this CLI version; the kit is a free public Kaggle dataset, which the standard Kaggle external
+    data clause allows. Worth a look at the Rules page on the site before training.
+  - Native tier: 103 resolved Gemma 4 31B runs on 55 SWE-rebench tasks (52 repos, none from the competition),
+    1,766 steps with reasoning, OpenAI-style messages + served token ids. External tiers: 1,553 Qwen3-Coder
+    runs (~4 GB) adapted to the tools, unverified.
+  - **Mismatch with our agent**: they use the 9-tool harness format; 343 of 1,618 calls are `edit_file` /
+    `write_file`, which we removed (parser corruption). The system prompt is Budget-Fit's, not ours.
+    Usable only after conversion: our system prompt + toolkit install step, `edit_file` -> `run_command`
+    `edit.py` heredoc, `write_file` -> `cat > path <<'EOF'`, with re-synthesised edit.py observations.
+  - Caveats: the kit's own short adaptation test lowered held-out loss but solved *fewer* tasks; nobody has
+    shown a public LoRA gain over a base model.
+- Small-model context (PLAN): E4B slot targets the $10k small-model bonus; best public small-model LB was
+  0.06 (Oct 20). Our E4B prompt-only panel24 runs: 5, 2, 3 /24 (~14%). An E4B LB submission would tell us
+  where we stand before any LoRA work (needs the user's yes; one pending at a time).
+- **Overall progress: ~55%** (E4B 33 -> 36%: training data found and its conversion path is clear).
+- Next: converter `tools/convert_kit.py` (native tier -> our tool format, SFT jsonl) + an MLX LoRA recipe for
+  the Mac (M5 Pro, 24 GB); or first an E4B LB submission.
+
 **2026-10-27 20:10 UTC = 21:10 Rome**
 - LB 57691033 still PENDING (~14 h in queue).
 - Milestone: **loc.py v3 for terse issues** (CPU only). Local bench on the 46 terse sound tasks (snapshots
