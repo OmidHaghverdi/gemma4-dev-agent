@@ -7,6 +7,9 @@
    no submit while check/tests fail (unless <25% budget left). 31B output unchanged. Kit refreshed.
 2. Done: launched `g4-panel24-e4b` v3 (overlay + tests.py fix) at 06:12 UTC, ~1 h. 31B not re-run
    (tests.py change barely touches it: 3/24 runs used tests.py) to save GPU (~6 h left this week).
+3. Done: both variants compile with adk-submission 0.2.13 (scratch zips, `dist/` untouched). `compare_runs.py`
+   gains `check_after_edit` (runs with a /tmp check after the first edit) and `submit_tests_red` (submitted
+   while the last tests.py run failed). Baseline: 31B v3 15 / 2, E4B v2 0 / 13.
 
 **2026-10-27 06:05 UTC = 07:05 Rome** (new session took over; milestone mode: one per "continue")
 - LB submission 57691033 still PENDING.

@@ -5,7 +5,8 @@ usage: python3 tools/compare_runs.py runs/<a> runs/<b> [runs/<c> ...]
 Each run dir holds report.csv and results/agent/traces/ (kaggle kernels output).
 Prints a per-task resolved matrix, per-repo totals, and per-run health metrics:
 no-patch runs, cap timeouts, early text endings, raw tool-call text, probe-script
-time share, and median first-edit time.
+time share, runs with a check script after the first edit, submits whose last
+tests.py run failed, and median first-edit time.
 """
 import csv
 import json
@@ -14,7 +15,7 @@ import re
 import statistics
 import sys
 
-PROBE = re.compile(r"python3? +-c|python3? *<<|cat *<<'?EOF'? *> */tmp|python3 /tmp/(?!t/)")
+PROBE = re.compile(r"python3? +-c|python3? *<<|cat *<<'?EOF'? *> */tmp|cat *> */tmp|python3 /tmp/(?!t/)")
 EDIT = re.compile(r"edit\.py|sed -i")
 
 
@@ -32,14 +33,15 @@ def health(rows):
     no_patch = sum(r["patch_chars"] == "0" for r in rows.values())
     timeouts = sum("timeout" in r["error"] for r in rows.values())
     early = sum("without calling submit_patch" in r["error"] for r in rows.values())
-    raw = probe_t = total_t = 0
+    raw = probe_t = total_t = checked = submit_red = 0
     first_edits = []
     for r in rows.values():
         d = r["trace"]
         if not d:
             continue
-        prev, first = 0.0, None
+        prev, first, check, last_exit, submitted = 0.0, None, False, None, False
         for s in d["steps"]:
+            obs = str((s.get("observation") or {}).get("content", ""))
             if s["source"] == "agent" and "<|tool_call>" in (s.get("message") or ""):
                 raw += 1
             for c in s.get("tool_calls") or []:
@@ -49,14 +51,21 @@ def health(rows):
                 cmd = c["arguments"].get("command", "") if isinstance(c["arguments"], dict) else ""
                 if c["function_name"] == "run_command" and PROBE.search(cmd) and not EDIT.search(cmd):
                     probe_t += gap
+                    check = check or first is not None
+                if "/tmp/t/tests.py" in cmd and (m := re.search(r"exit=(\d+)", obs)):
+                    last_exit = m.group(1)
+                submitted = submitted or c["function_name"] == "submit_patch"
                 if first is None and c["function_name"] == "run_command" and EDIT.search(cmd):
                     first = e
         if first is not None:
             first_edits.append(first)
+        checked += check
+        submit_red += submitted and last_exit not in (None, "0")
     secs = [float(r["seconds"]) for r in rows.values()]
     return dict(n=n, resolved=sum(r["resolved"] == "True" for r in rows.values()), no_patch=no_patch,
                 cap_timeouts=timeouts, early_text_end=early, raw_toolcall_msgs=raw,
                 probe_time_share=f"{probe_t / total_t:.0%}" if total_t else "-",
+                check_after_edit=checked, submit_tests_red=submit_red,
                 median_first_edit_s=round(statistics.median(first_edits)) if first_edits else None,
                 mean_s=round(statistics.mean(secs)))
 
