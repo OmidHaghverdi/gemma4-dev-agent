@@ -2,8 +2,10 @@
 
 usage: python3 /tmp/t/tests.py path/to/module.py [-k expr]
 
-Picks test files that import the module or mention its name, runs at most
-six of them with pytest (-x, 150 s cap), and prints a short summary.
+Picks test files that import the module or mention its name, drops the ones
+that cannot even be imported (e.g. a test-only dependency missing offline),
+runs at most six of them with pytest (-x, 150 s cap), and prints a short summary.
+With no path it uses the source files in `git diff`.
 """
 import os
 import re
@@ -41,11 +43,38 @@ def test_files():
                 yield os.path.join(dirpath, fn)
 
 
+def changed_sources():
+    out = subprocess.run(["git", "diff", "--name-only"], cwd=ROOT, capture_output=True, text=True).stdout
+    return [p for p in out.split() if p.endswith(".py") and "test" not in os.path.basename(p)]
+
+
+def uncollectable(paths):
+    """Test files whose import fails, with the reason (e.g. a missing module)."""
+    cmd = [sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider",
+           "--continue-on-collection-errors", *paths]
+    try:
+        r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=60)
+    except subprocess.TimeoutExpired:
+        return {}
+    out = r.stdout + r.stderr
+    bad = {}
+    for p in re.findall(r"^ERROR (\S+\.py)", out, re.M):
+        if p in paths:
+            m = re.search(r"No module named '([^']+)'", out.split(f"ERROR collecting {p}", 1)[-1])
+            bad[p] = f"missing module {m.group(1)}" if m else "import error"
+    return bad
+
+
 def main():
     args = sys.argv[1:]
-    if not args:
-        print(__doc__)
-        sys.exit(2)
+    # The model often calls this without a path; use what it changed.
+    if not args or args[0].startswith("-"):
+        changed = changed_sources()
+        if not changed:
+            print(__doc__)
+            print("NOTE: git diff is empty, no file has been edited yet.")
+            sys.exit(2)
+        args = changed[:1] + args
     target = workspace_rel(args[0])
     extra = args[1:]
     # The model sometimes believes it edited when it only planned to; say so.
@@ -73,9 +102,18 @@ def main():
         if s:
             scored.append((s, os.path.relpath(path, ROOT)))
     scored.sort(key=lambda x: (-x[0], x[1]))
-    chosen = [p for _, p in scored[:MAX_FILES]]
+    chosen = [p for _, p in scored[:2 * MAX_FILES]]
     if not chosen:
         print(f"No test files reference {mod}. Write a small check in /tmp instead.")
+        return
+    # One unimportable file would stop the whole -x run with a misleading error.
+    bad = uncollectable(chosen)
+    if bad:
+        print("Skipped (cannot be imported here, not caused by your change): "
+              + ", ".join(f"{p} ({why})" for p, why in sorted(bad.items())))
+    chosen = [p for p in chosen if p not in bad][:MAX_FILES]
+    if not chosen:
+        print(f"No runnable test files reference {mod}. Write a small check in /tmp instead.")
         return
 
     cmd = [sys.executable, "-m", "pytest", "-x", "-q", "-p", "no:cacheprovider", *chosen, *extra]

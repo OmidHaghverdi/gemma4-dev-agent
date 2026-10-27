@@ -1,7 +1,29 @@
 # Status
 
 ## Latest
-**2026-10-27 05:58 UTC = 06:58 Rome**
+**2026-10-27 06:40 UTC = 07:40 Rome** (new session took over; milestone mode: one per "continue")
+- LB submission 57691033 still PENDING.
+- Milestone: **why E4B's fixes are wrong** (panel24-e4b-v2 vs 31B v3 traces, CPU only):
+  - Localisation is fine: 21 patches, 14 in the gold file, only 2 resolved, so 12 same-file wrong fixes.
+  - **E4B never checks the behaviour**: 0 repro/check scripts in 24 tasks (31B: median 3 per task, after its
+    first edit). It only runs `tests.py`, whose existing tests do not cover the new behaviour, then submits.
+    It uses ~114 s of the 270 s cap (median first edit 49 s): over half the budget is left unused.
+  - Its fixes are guesses: e.g. rich_3471 swaps `append_text(content)` for `self._text.append(content)`,
+    rich_3278 adds a skip in the tokenizer loop instead of changing the regex; tests pass, hidden tests fail.
+  - It submits with failing tests (rich_3894: test_render failed -> submit_patch).
+  - **`tests.py` was broken on fastapi** (both models): one picked test file imports `inline_snapshot`
+    (not installed offline), so the -x run stopped with a collection ImportError: 10/12 fastapi E4B
+    runs got only that error and treated tests as "environment, ignore". Also E4B called `tests.py`
+    with no path in 13/24 tasks (usage error, wasted call).
+- Fix shipped (both variants, kit refreshed): `tests.py` now collect-checks the candidate files, skips the
+  unimportable ones with a one-line note, and defaults to the `git diff` source file when no path is given.
+  Tested on a toy repo (missing-module file skipped, rest run, `-k` passes through).
+- **Overall progress: ~47%** (E4B phase 25% -> 30%: failure cause found, tool fix in).
+- Next: E4B-only prompt overlay in `make_variant.py` (after the edit, write one /tmp check that runs the
+  issue's example and asserts the expected result; do not submit while it or tests.py fails; use the spare
+  time), then one E4B panel24 run (~1.5 GPU h) to measure it together with the tests.py fix.
+
+### Earlier (2026-10-27 05:58 UTC = 06:58 Rome)
 - **First LB submission made** with the user's explicit approval: ref 57691033, `dist/submission.zip`
   (sha256 d5374c94bd4b..., agent at commit 1792cf4 = 31B v3: edit-first prompt, loc.py v2, 4096 output cap;
   panel24 12/24). Re-checked before submitting: same hash as validated, compiles, 0/1 used today.
