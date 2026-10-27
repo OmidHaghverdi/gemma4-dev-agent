@@ -16,6 +16,9 @@
    patched runs), 3-4 such steps per run. Also: 0 `get_status` calls in 24 runs, and rich_3935 still ran 5
    probe scripts before any edit. Next lever: thinking_budget 2048 -> 1024 halves those steps (~25 s).
    The 12-task test in Oct (v2, 4/12 vs 4/12) was too small to tell.
+5. Done: variant `31b-t1024` (make_variant `thinking_budget`), kit dir `agent_t1024`, notebook
+   `kaggle/panel24-t1024`, launched 06:18 UTC (~1.7 h). Token math from v3 traces: 30/452 steps exceed
+   ~1.1k tokens; capping saves ~15% of output tokens (~26 s/task), so expect a modest speed-up.
 
 **2026-10-27 06:05 UTC = 07:05 Rome** (new session took over; milestone mode: one per "continue")
 - LB submission 57691033 still PENDING.
