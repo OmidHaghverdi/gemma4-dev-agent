@@ -19,10 +19,17 @@
 5. Done: variant `31b-t1024` (make_variant `thinking_budget`), kit dir `agent_t1024`, notebook
    `kaggle/panel24-t1024`, launched 06:18 UTC (~1.7 h). Token math from v3 traces: 30/452 steps exceed
    ~1.1k tokens; capping saves ~15% of output tokens (~26 s/task), so expect a modest speed-up.
-6. In progress: practice notebooks can now install the missing test-only packages. Private dataset
+6. Done: practice notebooks can install the missing test-only packages: private dataset
    `omidhaghverdi/g4-test-deps` (inline_snapshot 0.36.1, dirty_equals 0.11, asttokens, executing; --no-deps so
-   pytest/rich stay as they are), optional install in `kaggle/runner.py`. Gold check v3 (CPU, all 129 tasks)
-   launched with it to see how many of the 57 unsound tasks become sound (target >= 120).
+   pytest/rich stay as they are), optional install in `kaggle/runner.py`. **Gold check v3: 103/129 sound**
+   (was 72): fastapi 29 -> 60, rich 43, requests 0/13 (httpbin fixture), httpx 0/1. No task lost.
+   `kaggle/sound_tasks.json` now lists the 103. Panel notebooks do not mount g4-test-deps yet (keeps runs
+   comparable; panel24 tasks were all sound without it).
+7. Done: **E4B panel24 v3 (prompt overlay + tests.py fix): 3/24** (v1 5, v2 2). Behaviour changed as asked
+   (check after edit 0 -> 10 runs, submit with red tests 13 -> 2, probe time 0 -> 9%) but the score did not,
+   and mean time stayed ~117 s of 270. In 4 of 8 runs with a check, E4B submitted with the check failing,
+   against the prompt. Verdict: prompt-only E4B tops out far below 31B (3-5 vs 12/24); E4B work pauses until
+   a LoRA (needs a 31B data run over the 103 sound tasks for traces). The overlay stays in the e4b variant.
 
 **2026-10-27 06:05 UTC = 07:05 Rome** (new session took over; milestone mode: one per "continue")
 - LB submission 57691033 still PENDING.
