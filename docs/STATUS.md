@@ -1,7 +1,14 @@
 # Status
 
 ## Latest
-**2026-10-27 06:40 UTC = 07:40 Rome** (new session took over; milestone mode: one per "continue")
+**Batch of 10 milestones (user: "continue with the next 10"), started 2026-10-27 06:10 UTC = 07:10 Rome**
+1. Done: E4B prompt overlay in `tools/make_variant.py` (`"prompt"`: exact-once text swaps in system.md):
+   state the cause before editing; after the edit a mandatory `/tmp/check.py` running the issue's example;
+   no submit while check/tests fail (unless <25% budget left). 31B output unchanged. Kit refreshed.
+2. Done: launched `g4-panel24-e4b` v3 (overlay + tests.py fix) at 06:12 UTC, ~1 h. 31B not re-run
+   (tests.py change barely touches it: 3/24 runs used tests.py) to save GPU (~6 h left this week).
+
+**2026-10-27 06:05 UTC = 07:05 Rome** (new session took over; milestone mode: one per "continue")
 - LB submission 57691033 still PENDING.
 - Milestone: **why E4B's fixes are wrong** (panel24-e4b-v2 vs 31B v3 traces, CPU only):
   - Localisation is fine: 21 patches, 14 in the gold file, only 2 resolved, so 12 same-file wrong fixes.
