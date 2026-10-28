@@ -21,3 +21,4 @@ dist/
 # Local base models and trained adapters (Mac LoRA)
 models/
 adapters/
+kaggle/kit/agent_e4b_lora/

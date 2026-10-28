@@ -1,6 +1,23 @@
 # Status
 
 ## Latest
+**2026-10-28 06:15 UTC = 07:15 Rome**
+- LB 57691033 still PENDING (~24 h in queue).
+- Milestone: **adapter export path, MLX -> PEFT -> submission** (CPU only).
+  - Harness rules read from adk_submission 0.2.13: adapters live in `adapters/<name>/` as
+    `adapter_model.safetensors` + `adapter_config.json`, chosen by a top-level `adapter: <name>` in
+    agent.yaml; rank is read from the config and rounded up to vLLM buckets (1, 8, 16, 32, ...).
+  - `tools/mlx_to_peft.py`: key names from the public kit adapter that passed a served-output check,
+    A = lora_a.T, B = lora_b.T, alpha = scale x r. Synthetic adapter: max diff 3e-5 vs the mlx formula.
+    Caught a real bug on the way (numpy transpose views were saved untransposed: diff 145 before the fix).
+  - `make_variant.py --adapter`, `build_submission.py --adapter`, `refresh_kit.sh` adds `agent_e4b_lora`
+    when a PEFT dir exists, notebook `kaggle/panel24-e4b-lora`. A zip with a synthetic adapter compiles
+    and the official `discover_adapters` finds it (rank 16).
+  - Open risk: E4B's KV-shared layers have no k/v projections; whether vLLM accepts a q-only LoRA there
+    is only testable on Kaggle (fallback: train o_proj + mlp only).
+- **Overall progress: ~58%** (E4B 44 -> 48%: train -> export -> eval path complete, waiting on the Mac
+  training run and GPU quota).
+
 **2026-10-27 21:55 UTC = 22:55 Rome**
 - Milestone: **E4B LoRA data pipeline + Mac recipe** (no GPU used). Guide: `docs/MAC_LORA.md`.
   - `tools/convert_kit.py`: public kit native runs -> our format. 80 of 103 kept on 50 tasks (15 loops,

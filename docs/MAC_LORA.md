@@ -62,9 +62,24 @@ All data files hold task text: keep them under `data/` (gitignored), never uploa
 6. Quick look: generate one step with the adapter and check the tool-call format is intact:
    `mlx_lm.generate --model models/gemma-4-E4B-it-qat-4bit --adapter-path adapters/e4b_lora --prompt "..."`.
 
-## Not done yet
-- Export the MLX adapter to PEFT format (`adapter_model.safetensors` + `adapter_config.json`,
-  `lora_alpha = scale * rank`) for vLLM, and check the harness adapter rules
-  (`swegemma.config.ALLOWED_ADAPTER_EXTENSIONS`, `adk_submission.discover_adapters`).
-- Kaggle eval: panel24-e4b with the adapter vs without (5, 2, 3 /24 so far).
-- Sweep scale 0.5 / 1.0 at inference (PLAN: alpha 8 vs 16).
+7. Export to PEFT (what the harness serves with vLLM) and check it compiles:
+   ```
+   python3 tools/mlx_to_peft.py adapters/e4b_lora adapters/e4b_lora_peft/e4b_lora \
+       --weights 0600_adapters.safetensors        # the checkpoint with the best valid loss
+   python3 tools/build_submission.py dist/submission_e4b_lora.zip --variant e4b \
+       --adapter adapters/e4b_lora_peft/e4b_lora  # needs the adk_submission venv (CLAUDE.md)
+   ```
+   Keys follow `base_model.model.model.language_model.layers.N.<mod>.lora_A/B.weight` (the layout
+   of the public kit adapter that changed served output on the official stack); A = lora_a.T,
+   B = lora_b.T, lora_alpha = scale x r. The math is checked on a synthetic adapter (max diff 3e-5).
+8. Kaggle eval (when GPU quota allows): `sh tools/refresh_kit.sh "e4b lora"` uploads the kit with
+   `agent_e4b_lora` (it is added whenever `adapters/e4b_lora_peft/e4b_lora` exists), then
+   `kaggle kernels push -p kaggle/panel24-e4b-lora` and compare with
+   `python3 tools/compare_runs.py runs/panel24-e4b-v3 runs/panel24-e4b-lora` (base E4B: 5, 2, 3 /24).
+
+## Open risks
+- E4B shares KV across its later layers (no k_proj/v_proj there); vLLM packs q/k/v, so a layer with a
+  q LoRA but no k/v LoRA is untested on the scorer. The Kaggle eval run is the check; if vLLM
+  rejects the adapter, retrain with `keys` limited to o_proj + mlp.
+- The scorer image and 4xL4 TP were not part of the public kit's check (it ran 31B on one A100).
+- Sweep scale 0.5 / 1.0 at inference (PLAN: alpha 8 vs 16): edit `lora_alpha` in adapter_config.json.

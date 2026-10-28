@@ -1,6 +1,6 @@
 """Generate a submission variant from agent/ so prompts and skills stay in one place.
 
-usage: python3 tools/make_variant.py VARIANT OUT_DIR
+usage: python3 tools/make_variant.py VARIANT OUT_DIR [--adapter PEFT_DIR]
 VARIANT "31b" copies agent/ unchanged; "31b-cap5" raises the time cap to 5 min; "e4b" swaps the model, the budget and
 parts of prompts/system.md below (each old text must occur exactly once).
 """
@@ -79,6 +79,17 @@ def main():
             s, n = re.subn(rf"(?m)^(\s+{key}:) .*$", rf"\g<1> {over[key]}", s)
             assert n == 1, f"eval_config.yaml must have exactly one {key}"
             open(p, "w").write(s)
+    if "--adapter" in sys.argv:
+        # PEFT dir from tools/mlx_to_peft.py -> adapters/<name>/, referenced by agent.yaml.
+        src = sys.argv[sys.argv.index("--adapter") + 1]
+        aname = os.path.basename(os.path.normpath(src))
+        shutil.copytree(src, os.path.join(out, "adapters", aname))
+        p = os.path.join(out, "agent.yaml")
+        s = open(p).read()
+        assert not re.search(r"(?m)^adapter:", s), "agent.yaml already names an adapter"
+        s, n = re.subn(r"(?m)^(model: .*)$", rf"\g<1>\nadapter: {aname}", s)
+        assert n == 1
+        open(p, "w").write(s)
     print(f"wrote {name} variant to {out}")
 
 

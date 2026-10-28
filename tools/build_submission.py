@@ -3,7 +3,8 @@ then unpack it to a temp dir and compile that copy with tools/validate.py.
 Also runs the PLAN phase-4 zip checks (no symlinks or ../ or absolute paths, <= 3 GB) and
 writes OUT.manifest.txt (sha256, git commit, dirty flag, per-file sha256) to tie an LB entry to code.
 
-usage: python tools/build_submission.py [OUT.zip] [--variant 31b|e4b]   (default: dist/submission.zip, 31b)
+usage: python tools/build_submission.py [OUT.zip] [--variant 31b|e4b] [--adapter PEFT_DIR]
+       (default: dist/submission.zip, 31b; --adapter adds adapters/<name>/ and `adapter:` to agent.yaml)
 Run with a Python that has adk_submission installed (wheel in the competition wheelhouse).
 """
 import hashlib
@@ -16,6 +17,11 @@ import zipfile
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 args = sys.argv[1:]
 VARIANT = "31b"
+ADAPTER = []
+if "--adapter" in args:
+    k = args.index("--adapter")
+    ADAPTER = ["--adapter", args[k + 1]]
+    del args[k:k + 2]
 if "--variant" in args:
     k = args.index("--variant")
     VARIANT = args[k + 1]
@@ -23,7 +29,8 @@ if "--variant" in args:
 OUT = args[0] if args else os.path.join(ROOT, "dist", "submission.zip" if VARIANT == "31b" else f"submission_{VARIANT}.zip")
 _tmp_src = tempfile.TemporaryDirectory()
 SRC = os.path.join(_tmp_src.name, "agent")
-subprocess.run([sys.executable, os.path.join(ROOT, "tools", "make_variant.py"), VARIANT, SRC], check=True)
+subprocess.run([sys.executable, os.path.join(ROOT, "tools", "make_variant.py"), VARIANT, SRC, *ADAPTER],
+               check=True)
 SKIP_DIRS = {"__pycache__", ".pytest_cache"}
 
 os.makedirs(os.path.dirname(os.path.abspath(OUT)), exist_ok=True)
