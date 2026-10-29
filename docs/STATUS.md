@@ -1,6 +1,19 @@
 # Status
 
 ## Latest
+**2026-10-29 - Mac LoRA training unblocked (code side)**
+- The Mac session hit out-of-memory at every length (8k, 6k; a 4k probe peaked ~18 GB vs ~17.8 GiB).
+  Cause: mlx_lm.lora's loss builds full-vocabulary logits (262k) for every position; layer
+  checkpointing works on Gemma 4 (checked). New `tools/mlx_train_lora.py`: logits only for the
+  trained last turn, eagerly in 256-token chunks, then one backward pass of sum(hidden * dL/dhidden).
+  Tiny Gemma 4 on CPU (real vocab): same loss, gradients to 1e-5; 2k tokens 13.0 GB -> 1.7 GB; flat as
+  the trained turn grows; end to end train/eval/best/PEFT export OK. Refuses an unpatched template.
+- Mac setup: repo at ~/gemma4-dev-agent (branch main-vfhxfs), venv + Kaggle token working, model
+  downloaded. Cloud session cannot attach the folder (Remote Control refuses it with no reason);
+  the user drives a Mac-local Claude session instead.
+- Next on the Mac: rebuild data with --max-tokens 16384, memory probe (MAC_LORA.md step 4), then the
+  overnight run.
+
 **2026-10-29 (UTC) - first LB score**
 - **57691033 (31B v3, thinking 2048, 4.5 min): public 0.13** (~7.5/58). Practice panel24 gave 12/24 (50%),
   so the hidden test repos are much harder for this agent than fastapi/rich. Field (PLAN, Oct 24): top 0.24,

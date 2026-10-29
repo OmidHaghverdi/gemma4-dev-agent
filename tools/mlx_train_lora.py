@@ -151,6 +151,8 @@ def main():
     valid, skip_v = load_split(os.path.join(cfg["data"], "valid.jsonl"), tokenizer, max_len)
     print(f"train {len(train)} (skipped {skip_t} > {max_len} tokens), valid {len(valid)} (skipped {skip_v})",
           flush=True)
+    if not train:
+        raise SystemExit(f"no training example fits {max_len} tokens; raise --max-seq-length")
 
     opt = optim.Adam(learning_rate=cfg["learning_rate"])
     chunk = args.chunk
