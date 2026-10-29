@@ -1,6 +1,16 @@
 # Status
 
 ## Latest
+**2026-10-29 late - Mac memory probes (real E4B, 24 GB Mac, GPU limit ~17.8 GB)**
+| trainer | 16k tokens | 8k tokens |
+|---|---|---|
+| mlx_lm.lora | OOM | OOM |
+| mlx_train_lora (vocab-chunked loss) | 138-149 GB (swap, ~100 tok/s) | - |
+| + blockwise attention (1,024-query blocks) | 42.5-44.8 GB (180 tok/s) | 22.7-22.9 GB (280 tok/s) |
+Still ~2.7 GB per 1k tokens: not yet trainable. Data rebuilt on the Mac to 16k: 981 train / 172 valid
+examples (604 / 108 fit 8k). Validation (no grad) peaks ~8 GB. Next: find the remaining per-token
+cost (CPU tests in tools/mlx_tests/), then one probe on the Mac.
+
 **2026-10-29 - Mac LoRA training unblocked (code side)**
 - The Mac session hit out-of-memory at every length (8k, 6k; a 4k probe peaked ~18 GB vs ~17.8 GiB).
   Cause: mlx_lm.lora's loss builds full-vocabulary logits (262k) for every position; layer
