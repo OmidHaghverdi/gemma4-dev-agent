@@ -1,10 +1,13 @@
 """Memory-lean LoRA training for Gemma 4 E4B on Apple silicon (replaces `mlx_lm.lora` for us).
 
 usage: python3 tools/mlx_train_lora.py -c tools/mlx_lora_e4b.yaml [--iters N] [--max-seq-length N]
-           [--steps-per-eval N] [--val-batches N] [--chunk 256] [--longest-first]
+           [--steps-per-eval N] [--val-batches N] [--chunk 256] [--attn-block 1024] [--longest-first]
 
---longest-first trains on the longest examples first: a 3-iteration run then shows the worst-case
-peak memory for the chosen --max-seq-length (examples longer than it are skipped, not truncated).
+--longest-first is the memory probe: it trains on the longest examples first, prints every
+iteration with the peak memory since the previous line, and saves no adapter. Examples longer than
+--max-seq-length are skipped, not truncated.
+--attn-block: blockwise attention (tools/mlx_chunked_attention.py); 0 = mlx's fused attention, whose
+gradient holds full length x length scores (the 16k probe peaked at 138-149 GB with it).
 
 Why not `mlx_lm.lora`: its loss builds logits for every position, (tokens x 262,144 vocab) in fp32
 plus their gradient: ~4 GB per 1k tokens, so even 4k-token steps ran out of the Mac's ~18 GB GPU
@@ -32,10 +35,16 @@ from mlx_lm.tuner.trainer import grad_checkpoint
 from mlx_lm.tuner.utils import linear_to_lora_layers
 from mlx_lm.utils import load
 
+import mlx_chunked_attention
 
-def peak_gb():
-    fn = getattr(mx, "get_peak_memory", None) or mx.metal.get_peak_memory
-    return fn() / 1e9
+
+def peak_gb(reset=True):
+    """Peak memory since the last call (GB)."""
+    get = getattr(mx, "get_peak_memory", None) or mx.metal.get_peak_memory
+    gb = get() / 1e9
+    if reset:
+        (getattr(mx, "reset_peak_memory", None) or mx.metal.reset_peak_memory)()
+    return gb
 
 
 def text_model(model):
@@ -121,11 +130,12 @@ def main():
     for k in ("iters", "max_seq_length", "steps_per_eval", "val_batches", "save_every"):
         ap.add_argument("--" + k.replace("_", "-"), type=int)
     ap.add_argument("--chunk", type=int, default=256)
+    ap.add_argument("--attn-block", type=int, default=1024)
     ap.add_argument("--longest-first", action="store_true")
     args = ap.parse_args()
     cfg = yaml.safe_load(open(args.config))
     for k, v in vars(args).items():
-        if v is not None and k not in ("config", "chunk", "longest_first"):
+        if v is not None and k not in ("config", "chunk", "attn_block", "longest_first"):
             cfg[k] = v
     random.seed(cfg.get("seed", 0))
     mx.random.seed(cfg.get("seed", 0))
@@ -145,6 +155,9 @@ def main():
     print(f"LoRA parameters: {n_train / 1e6:.2f} M over {n_layers} layers", flush=True)
     if cfg.get("grad_checkpoint", True):
         grad_checkpoint(model.layers[0])
+    if args.attn_block:
+        window = mlx_chunked_attention.enable(model, args.attn_block)
+        print(f"blockwise attention: {args.attn_block}-query blocks, sliding window {window}", flush=True)
 
     max_len = cfg["max_seq_length"]
     train, skip_t = load_split(os.path.join(cfg["data"], "train.jsonl"), tokenizer, max_len)
@@ -175,12 +188,15 @@ def main():
     if args.longest_first:
         order.sort(key=lambda i: -len(train[i][0]))
         pos = 0
+    probe = args.longest_first
+    report_every = 1 if probe else cfg.get("steps_per_report", 10)
+    peak_gb()
     t0, seen, run_loss, run_n = time.perf_counter(), 0, 0.0, 0
     for it in range(1, cfg["iters"] + 1):
         if valid and (it == 1 or it % cfg["steps_per_eval"] == 0 or it == cfg["iters"]):
             vl = evaluate()
             print(f"iter {it}: val loss {vl:.4f}, peak mem {peak_gb():.1f} GB", flush=True)
-            if vl < best:
+            if vl < best and not probe:
                 best = vl
                 save(model, cfg, os.path.join(adapter_path, "best"))
         if pos >= len(order):
@@ -194,13 +210,16 @@ def main():
         run_loss += l
         run_n += 1
         seen += len(tokens)
-        if it % cfg.get("steps_per_report", 10) == 0 or it == 1:
+        if it % report_every == 0 or it == 1:
             dt = time.perf_counter() - t0
             print(f"iter {it}: train loss {run_loss / run_n:.4f}, {seen / dt:.0f} tok/s, "
                   f"peak mem {peak_gb():.1f} GB, last len {len(tokens)}", flush=True)
             run_loss, run_n = 0.0, 0
-        if it % cfg["save_every"] == 0:
+        if it % cfg["save_every"] == 0 and not probe:
             save(model, cfg, adapter_path, it)
+    if probe:
+        print("probe done (no adapter saved)", flush=True)
+        return
     save(model, cfg, adapter_path, cfg["iters"])
     print(f"done; best val loss {best:.4f} -> {adapter_path}/best", flush=True)
 

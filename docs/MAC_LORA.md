@@ -26,7 +26,11 @@ peaked at 13.0 GB for 2,048 tokens, and on the Mac it ran out of memory even at 
 trainer computes logits only for the trained last turn, 256 tokens at a time, eagerly: 1.7 GB
 for the same 2,048-token case and flat as the trained turn grows (3.3 GB at 1k and 2k trained tokens
 with 512-token chunks), same loss and gradients to 1e-5 (tested on CPU). Layer checkpointing
-does work on Gemma 4 (checked), so the logits were the problem.
+does work on Gemma 4 (checked). The second cost was attention: mlx's fused attention keeps full
+length x length scores in its gradient, so the first Mac probe peaked at 138-149 GB for 15.5-16.2k
+tokens (swap; ~100 tok/s). `tools/mlx_chunked_attention.py` runs attention in checkpointed blocks of
+1,024 queries, and sliding-window layers (5 of 6 in E4B) only see their 512-key window: on a tiny
+Gemma 4 at 4k tokens, 4.55 GB -> 1.38 GB with the same loss and gradients (to 2e-7).
 
 All data files hold task text: keep them under `data/` (gitignored), never upload them publicly.
 
@@ -61,8 +65,9 @@ All data files hold task text: keep them under `data/` (gitignored), never uploa
    python3 tools/mlx_train_lora.py -c tools/mlx_lora_e4b.yaml --iters 3 --longest-first \
        --max-seq-length 16384 --steps-per-eval 1000 --val-batches 2
    ```
-   If it fits under ~17 GB, set `max_seq_length: 16384` in the config; if not, try 12288 (default),
-   then 8192. Then a short smoke test: `... --iters 20 --steps-per-eval 10 --val-batches 5`.
+   Each line shows the peak since the previous line; the probe saves no adapter. If it fits under
+   ~17 GB, set `max_seq_length: 16384` in the config; if not, try 12288 (default), then 8192, or
+   `--attn-block 512`. Then a short smoke test: `... --iters 20 --steps-per-eval 10 --val-batches 5`.
 5. Full run (~1,200 iterations; several hours, best overnight with the Mac plugged in):
    ```
    caffeinate -i python3 tools/mlx_train_lora.py -c tools/mlx_lora_e4b.yaml
