@@ -23,8 +23,9 @@ are the late ones (edit/test/submit), so a low cap leaves mostly exploration. Da
 **Train with `tools/mlx_train_lora.py`, not `mlx_lm.lora`.** mlx-lm's loss builds logits for every
 position over the 262k vocabulary (plus their gradient): on a tiny Gemma 4 with the real vocabulary it
 peaked at 13.0 GB for 2,048 tokens, and on the Mac it ran out of memory even at 4k (Oct 29). Our
-trainer computes logits only for the trained last turn, in checkpointed 512-token chunks: 1.7 GB
-for the same 2,048-token case, identical loss and gradients (tested on CPU). Layer checkpointing
+trainer computes logits only for the trained last turn, 256 tokens at a time, eagerly: 1.7 GB
+for the same 2,048-token case and flat as the trained turn grows (3.3 GB at 1k and 2k trained tokens
+with 512-token chunks), same loss and gradients to 1e-5 (tested on CPU). Layer checkpointing
 does work on Gemma 4 (checked), so the logits were the problem.
 
 All data files hold task text: keep them under `data/` (gitignored), never upload them publicly.

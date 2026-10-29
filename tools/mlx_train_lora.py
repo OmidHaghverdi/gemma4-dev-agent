@@ -1,7 +1,7 @@
 """Memory-lean LoRA training for Gemma 4 E4B on Apple silicon (replaces `mlx_lm.lora` for us).
 
 usage: python3 tools/mlx_train_lora.py -c tools/mlx_lora_e4b.yaml [--iters N] [--max-seq-length N]
-           [--steps-per-eval N] [--val-batches N] [--chunk 512] [--longest-first]
+           [--steps-per-eval N] [--val-batches N] [--chunk 256] [--longest-first]
 
 --longest-first trains on the longest examples first: a 3-iteration run then shows the worst-case
 peak memory for the chosen --max-seq-length (examples longer than it are skipped, not truncated).
@@ -9,8 +9,8 @@ peak memory for the chosen --max-seq-length (examples longer than it are skipped
 Why not `mlx_lm.lora`: its loss builds logits for every position, (tokens x 262,144 vocab) in fp32
 plus their gradient: ~4 GB per 1k tokens, so even 4k-token steps ran out of the Mac's ~18 GB GPU
 budget. Each example here trains only its last assistant turn (mask_prompt), so this loss runs the
-backbone once, keeps hidden states only for the target tokens, and computes the vocabulary
-projection in checkpointed chunks (--chunk tokens at a time, recomputed in the backward pass).
+backbone, keeps hidden states only for the target tokens, and runs the vocabulary projection
+eagerly in chunks (--chunk tokens at a time), then backpropagates dL/dhidden into the LoRA weights.
 Layers are gradient-checkpointed as in mlx-lm. Loss and gradients match mlx-lm's default loss
 (checked on a tiny Gemma 4 on CPU). Data and adapters use mlx-lm's formats, so
 `mlx_lm.generate --adapter-path` and tools/mlx_to_peft.py work on the output.
@@ -43,30 +43,52 @@ def text_model(model):
     return getattr(model, "language_model", model)
 
 
-def target_loss(model, tokens, start, chunk):
-    """Mean cross-entropy over targets[start:], identical to mlx-lm's masked default loss.
+def _chunk_ce(lm, h, t):
+    """Summed cross-entropy of hidden states h against targets t (Gemma 4 head + softcap)."""
+    logits = lm.model.embed_tokens.as_linear(h) if lm.tie_word_embeddings else lm.lm_head(h)
+    if lm.final_logit_softcapping is not None:
+        cap = lm.final_logit_softcapping
+        logits = mx.tanh(logits / cap) * cap
+    return nn.losses.cross_entropy(logits, t).astype(mx.float32).sum()
 
-    tokens: (1, T) ids; target j (predicting tokens[j + 1]) is trained when j >= start, which is
-    mlx-lm's `steps >= offset` with start = offset - 1.
+
+def target_loss_and_grad(model, tokens, start, chunk, grad=True):
+    """Mean cross-entropy over targets[start:] and its LoRA gradients, equal to mlx-lm's masked
+    default loss (target j, predicting tokens[j + 1], is trained when j >= start = offset - 1).
+
+    MLX is lazy: a summed graph over all chunks keeps every chunk's logits alive at once, so the
+    vocabulary head runs eagerly chunk by chunk here, giving the loss and dL/dhidden with one chunk
+    of logits in memory. The LoRA gradients then come from one backward pass of the surrogate
+    sum(hidden * dL/dhidden), whose gradient equals the true one (chain rule). Cost: one extra
+    forward pass. Returns (loss, n_targets, grads or None).
     """
     lm = text_model(model)
-    inputs, targets = tokens[:, :-1], tokens[:, 1:]
+    inputs, targets = tokens[:, :-1], tokens[:, 1:][:, start:]
     hidden = lm.model(inputs)[:, start:, :]
-    targets = targets[:, start:]
-    softcap = lm.final_logit_softcapping
-
-    def chunk_ce(h, t):
-        logits = lm.model.embed_tokens.as_linear(h) if lm.tie_word_embeddings else lm.lm_head(h)
-        if softcap is not None:
-            logits = mx.tanh(logits / softcap) * softcap
-        return nn.losses.cross_entropy(logits, t).astype(mx.float32).sum()
-
+    mx.eval(hidden)
     n = targets.shape[1]
-    total = mx.array(0.0)
+    total, g_parts = 0.0, []
     for i in range(0, n, chunk):
-        t = targets[:, i:i + chunk]  # captured, not an input: checkpoint differentiates every input
-        total = total + mx.checkpoint(lambda h, t=t: chunk_ce(h, t))(hidden[:, i:i + chunk, :])
-    return total / n, mx.array(n)
+        h, t = hidden[:, i:i + chunk, :], targets[:, i:i + chunk]
+        if grad:
+            l, g = mx.value_and_grad(lambda x: _chunk_ce(lm, x, t))(h)
+            mx.eval(l, g)
+            g_parts.append(g)
+        else:
+            l = _chunk_ce(lm, h, t)
+            mx.eval(l)
+        total += l.item()
+    if not grad:
+        return total / n, n, None
+    g_hidden = (mx.concatenate(g_parts, axis=1) / n).astype(hidden.dtype)
+    del hidden, g_parts
+
+    def surrogate(m):
+        h = text_model(m).model(inputs)[:, start:, :]
+        return (h * g_hidden).astype(mx.float32).sum()
+
+    _, grads = nn.value_and_grad(model, surrogate)(model)
+    return total / n, n, grads
 
 
 def load_split(path, tokenizer, max_len):
@@ -98,7 +120,7 @@ def main():
     ap.add_argument("-c", "--config", required=True)
     for k in ("iters", "max_seq_length", "steps_per_eval", "val_batches", "save_every"):
         ap.add_argument("--" + k.replace("_", "-"), type=int)
-    ap.add_argument("--chunk", type=int, default=512)
+    ap.add_argument("--chunk", type=int, default=256)
     ap.add_argument("--longest-first", action="store_true")
     args = ap.parse_args()
     cfg = yaml.safe_load(open(args.config))
@@ -131,7 +153,6 @@ def main():
           flush=True)
 
     opt = optim.Adam(learning_rate=cfg["learning_rate"])
-    loss_and_grad = nn.value_and_grad(model, target_loss)
     chunk = args.chunk
 
     def evaluate():
@@ -139,10 +160,9 @@ def main():
         n = len(valid) if cfg["val_batches"] == -1 else min(len(valid), cfg["val_batches"])
         tot = toks = 0.0
         for tokens, offset in valid[:n]:
-            l, k = target_loss(model, mx.array([tokens]), offset - 1, chunk)
-            mx.eval(l)
-            tot += l.item() * k.item()
-            toks += k.item()
+            l, k, _ = target_loss_and_grad(model, mx.array([tokens]), offset - 1, chunk, grad=False)
+            tot += l * k
+            toks += k
         model.train()
         return tot / max(toks, 1)
 
@@ -166,10 +186,10 @@ def main():
             pos = 0
         tokens, offset = train[order[pos]]
         pos += 1
-        (l, k), grads = loss_and_grad(model, mx.array([tokens]), offset - 1, chunk)
+        l, k, grads = target_loss_and_grad(model, mx.array([tokens]), offset - 1, chunk)
         opt.update(model, grads)
-        mx.eval(model.parameters(), opt.state, l)
-        run_loss += l.item()
+        mx.eval(model.parameters(), opt.state)
+        run_loss += l
         run_n += 1
         seen += len(tokens)
         if it % cfg.get("steps_per_report", 10) == 0 or it == 1:
