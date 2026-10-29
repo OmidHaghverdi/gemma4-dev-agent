@@ -16,9 +16,16 @@ a toolkit install call first, `edit_file` -> `edit.py` heredoc, `write_file` -> 
 (scratch scripts moved to /tmp). `sft_to_mlx.py` turns every assistant step into one example
 (mlx-lm trains only the last message of a chat example) and holds out ~10% of tasks for validation.
 
-Step lengths (system prompt + tools + history): 59% <= 8k tokens, 88% <= 12k, 97% <= 16k. The
-default 8k cut keeps 710 of 1,197 steps and drops mostly late steps (edit/test/submit). Raise it
-only if memory allows (the logits for 16k tokens over the 262k vocabulary alone are ~8 GB in bf16).
+Step lengths (system prompt + tools + history): 59% <= 8k tokens, 88% <= 12k, 97% <= 16k. Long steps
+are the late ones (edit/test/submit), so a low cap leaves mostly exploration. Data is built up to 16k;
+`max_seq_length` in the config decides what trains (longer examples are skipped, never truncated).
+
+**Train with `tools/mlx_train_lora.py`, not `mlx_lm.lora`.** mlx-lm's loss builds logits for every
+position over the 262k vocabulary (plus their gradient): on a tiny Gemma 4 with the real vocabulary it
+peaked at 13.0 GB for 2,048 tokens, and on the Mac it ran out of memory even at 4k (Oct 29). Our
+trainer computes logits only for the trained last turn, in checkpointed 512-token chunks: 1.7 GB
+for the same 2,048-token case, identical loss and gradients (tested on CPU). Layer checkpointing
+does work on Gemma 4 (checked), so the logits were the problem.
 
 All data files hold task text: keep them under `data/` (gitignored), never upload them publicly.
 
@@ -44,28 +51,29 @@ All data files hold task text: keep them under `data/` (gitignored), never uploa
    python3 tools/extract_sft.py data/sft/own_31b.jsonl runs/panel24-31b runs/panel24-t1024 runs/panel24-cap5
    python3 tools/sft_to_mlx.py models/gemma-4-E4B-it-qat-4bit data/mlx \
        data/sft/kit_native.jsonl data/sft/own_31b.jsonl \
-       --tools data/sft/kit_native.tools.json --max-tokens 8192 --patch-template
+       --tools data/sft/kit_native.tools.json --max-tokens 16384 --patch-template
    ```
    `--patch-template` makes the local model's chat template default to thinking on, as vLLM serves it.
-   Expect about `train_examples 602, valid_examples 108`.
-4. Smoke test (a few minutes; checks memory and the loss mask):
+   Re-downloading the model undoes it; the trainer refuses to start on an unpatched template.
+4. Memory probe, longest examples first (prints peak memory per iteration):
    ```
-   mlx_lm.lora -c tools/mlx_lora_e4b.yaml --iters 20 --steps-per-eval 10 --val-batches 5
+   python3 tools/mlx_train_lora.py -c tools/mlx_lora_e4b.yaml --iters 3 --longest-first \
+       --max-seq-length 16384 --steps-per-eval 1000 --val-batches 2
    ```
-   On "out of memory": rerun step 3 with `--max-tokens 6144` and set `max_seq_length: 6144`.
+   If it fits under ~17 GB, set `max_seq_length: 16384` in the config; if not, try 12288 (default),
+   then 8192. Then a short smoke test: `... --iters 20 --steps-per-eval 10 --val-batches 5`.
 5. Full run (~1,200 iterations; several hours, best overnight with the Mac plugged in):
    ```
-   mlx_lm.lora -c tools/mlx_lora_e4b.yaml
+   caffeinate -i python3 tools/mlx_train_lora.py -c tools/mlx_lora_e4b.yaml
    ```
-   Watch the validation loss every 100 steps; keep the checkpoint with the lowest one
-   (`adapters/e4b_lora/<step>_adapters.safetensors`).
+   The adapter with the lowest validation loss is kept in `adapters/e4b_lora/best/`; checkpoints are
+   `adapters/e4b_lora/<step, 7 digits>_adapters.safetensors`.
 6. Quick look: generate one step with the adapter and check the tool-call format is intact:
    `mlx_lm.generate --model models/gemma-4-E4B-it-qat-4bit --adapter-path adapters/e4b_lora --prompt "..."`.
 
 7. Export to PEFT (what the harness serves with vLLM) and check it compiles:
    ```
-   python3 tools/mlx_to_peft.py adapters/e4b_lora adapters/e4b_lora_peft/e4b_lora \
-       --weights 0600_adapters.safetensors        # the checkpoint with the best valid loss
+   python3 tools/mlx_to_peft.py adapters/e4b_lora/best adapters/e4b_lora_peft/e4b_lora
    python3 tools/build_submission.py dist/submission_e4b_lora.zip --variant e4b \
        --adapter adapters/e4b_lora_peft/e4b_lora  # needs the adk_submission venv (CLAUDE.md)
    ```
@@ -76,6 +84,9 @@ All data files hold task text: keep them under `data/` (gitignored), never uploa
    `agent_e4b_lora` (it is added whenever `adapters/e4b_lora_peft/e4b_lora` exists), then
    `kaggle kernels push -p kaggle/panel24-e4b-lora` and compare with
    `python3 tools/compare_runs.py runs/panel24-e4b-v3 runs/panel24-e4b-lora` (base E4B: 5, 2, 3 /24).
+
+Claude Code on the Mac: its sandbox blocks Metal (and broke HTTPS for pip/hf), so GPU commands need a
+sandbox exception each time unless excluded in its settings.
 
 ## Open risks
 - E4B shares KV across its later layers (no k_proj/v_proj there); vLLM packs q/k/v, so a layer with a

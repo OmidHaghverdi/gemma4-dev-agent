@@ -1,0 +1,187 @@
+"""Memory-lean LoRA training for Gemma 4 E4B on Apple silicon (replaces `mlx_lm.lora` for us).
+
+usage: python3 tools/mlx_train_lora.py -c tools/mlx_lora_e4b.yaml [--iters N] [--max-seq-length N]
+           [--steps-per-eval N] [--val-batches N] [--chunk 512] [--longest-first]
+
+--longest-first trains on the longest examples first: a 3-iteration run then shows the worst-case
+peak memory for the chosen --max-seq-length (examples longer than it are skipped, not truncated).
+
+Why not `mlx_lm.lora`: its loss builds logits for every position, (tokens x 262,144 vocab) in fp32
+plus their gradient: ~4 GB per 1k tokens, so even 4k-token steps ran out of the Mac's ~18 GB GPU
+budget. Each example here trains only its last assistant turn (mask_prompt), so this loss runs the
+backbone once, keeps hidden states only for the target tokens, and computes the vocabulary
+projection in checkpointed chunks (--chunk tokens at a time, recomputed in the backward pass).
+Layers are gradient-checkpointed as in mlx-lm. Loss and gradients match mlx-lm's default loss
+(checked on a tiny Gemma 4 on CPU). Data and adapters use mlx-lm's formats, so
+`mlx_lm.generate --adapter-path` and tools/mlx_to_peft.py work on the output.
+"""
+import argparse
+import json
+import math
+import os
+import random
+import time
+
+import mlx.core as mx
+import mlx.nn as nn
+import mlx.optimizers as optim
+import yaml
+from mlx.utils import tree_flatten
+from mlx_lm.tuner.datasets import ChatDataset
+from mlx_lm.tuner.trainer import grad_checkpoint
+from mlx_lm.tuner.utils import linear_to_lora_layers
+from mlx_lm.utils import load
+
+
+def peak_gb():
+    fn = getattr(mx, "get_peak_memory", None) or mx.metal.get_peak_memory
+    return fn() / 1e9
+
+
+def text_model(model):
+    """The gemma4_text.Model inside the multimodal wrapper (or the model itself)."""
+    return getattr(model, "language_model", model)
+
+
+def target_loss(model, tokens, start, chunk):
+    """Mean cross-entropy over targets[start:], identical to mlx-lm's masked default loss.
+
+    tokens: (1, T) ids; target j (predicting tokens[j + 1]) is trained when j >= start, which is
+    mlx-lm's `steps >= offset` with start = offset - 1.
+    """
+    lm = text_model(model)
+    inputs, targets = tokens[:, :-1], tokens[:, 1:]
+    hidden = lm.model(inputs)[:, start:, :]
+    targets = targets[:, start:]
+    softcap = lm.final_logit_softcapping
+
+    def chunk_ce(h, t):
+        logits = lm.model.embed_tokens.as_linear(h) if lm.tie_word_embeddings else lm.lm_head(h)
+        if softcap is not None:
+            logits = mx.tanh(logits / softcap) * softcap
+        return nn.losses.cross_entropy(logits, t).astype(mx.float32).sum()
+
+    n = targets.shape[1]
+    total = mx.array(0.0)
+    for i in range(0, n, chunk):
+        t = targets[:, i:i + chunk]  # captured, not an input: checkpoint differentiates every input
+        total = total + mx.checkpoint(lambda h, t=t: chunk_ce(h, t))(hidden[:, i:i + chunk, :])
+    return total / n, mx.array(n)
+
+
+def load_split(path, tokenizer, max_len):
+    rows = [json.loads(l) for l in open(path)] if os.path.exists(path) else []
+    ds = ChatDataset(rows, tokenizer, mask_prompt=True)
+    out, skipped = [], 0
+    for i in range(len(rows)):
+        tokens, offset = ds.process(rows[i])
+        if len(tokens) > max_len or offset >= len(tokens):
+            skipped += 1
+            continue
+        out.append((tokens, offset))
+    return out, skipped
+
+
+def save(model, cfg, path, it=None):
+    os.makedirs(path, exist_ok=True)
+    weights = dict(tree_flatten(model.trainable_parameters()))
+    mx.save_safetensors(os.path.join(path, "adapters.safetensors"), weights)
+    if it is not None:
+        mx.save_safetensors(os.path.join(path, f"{it:07d}_adapters.safetensors"), weights)
+    with open(os.path.join(path, "adapter_config.json"), "w") as f:
+        json.dump({"fine_tune_type": "lora", "num_layers": cfg["num_layers"],
+                   "lora_parameters": cfg["lora_parameters"], "model": cfg["model"]}, f, indent=2)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("-c", "--config", required=True)
+    for k in ("iters", "max_seq_length", "steps_per_eval", "val_batches", "save_every"):
+        ap.add_argument("--" + k.replace("_", "-"), type=int)
+    ap.add_argument("--chunk", type=int, default=512)
+    ap.add_argument("--longest-first", action="store_true")
+    args = ap.parse_args()
+    cfg = yaml.safe_load(open(args.config))
+    for k, v in vars(args).items():
+        if v is not None and k not in ("config", "chunk", "longest_first"):
+            cfg[k] = v
+    random.seed(cfg.get("seed", 0))
+    mx.random.seed(cfg.get("seed", 0))
+
+    # A re-downloaded model silently loses sft_to_mlx.py --patch-template, and then every prompt
+    # is rendered with thinking off, unlike vLLM serving. Refuse to train on that.
+    tpl = os.path.join(cfg["model"], "chat_template.jinja")
+    if os.path.exists(tpl) and "enable_thinking | default(true)" not in open(tpl).read():
+        raise SystemExit(f"{tpl} defaults to thinking off. Run tools/sft_to_mlx.py ... --patch-template "
+                         "(or rebuild the data with it) before training.")
+    model, tokenizer = load(cfg["model"])
+    model.freeze()
+    n_layers = len(model.layers) if cfg["num_layers"] == -1 else cfg["num_layers"]
+    cfg["num_layers"] = n_layers
+    linear_to_lora_layers(model, n_layers, cfg["lora_parameters"])
+    n_train = sum(v.size for _, v in tree_flatten(model.trainable_parameters()))
+    print(f"LoRA parameters: {n_train / 1e6:.2f} M over {n_layers} layers", flush=True)
+    if cfg.get("grad_checkpoint", True):
+        grad_checkpoint(model.layers[0])
+
+    max_len = cfg["max_seq_length"]
+    train, skip_t = load_split(os.path.join(cfg["data"], "train.jsonl"), tokenizer, max_len)
+    valid, skip_v = load_split(os.path.join(cfg["data"], "valid.jsonl"), tokenizer, max_len)
+    print(f"train {len(train)} (skipped {skip_t} > {max_len} tokens), valid {len(valid)} (skipped {skip_v})",
+          flush=True)
+
+    opt = optim.Adam(learning_rate=cfg["learning_rate"])
+    loss_and_grad = nn.value_and_grad(model, target_loss)
+    chunk = args.chunk
+
+    def evaluate():
+        model.eval()
+        n = len(valid) if cfg["val_batches"] == -1 else min(len(valid), cfg["val_batches"])
+        tot = toks = 0.0
+        for tokens, offset in valid[:n]:
+            l, k = target_loss(model, mx.array([tokens]), offset - 1, chunk)
+            mx.eval(l)
+            tot += l.item() * k.item()
+            toks += k.item()
+        model.train()
+        return tot / max(toks, 1)
+
+    adapter_path = cfg["adapter_path"]
+    best = math.inf
+    model.train()
+    order, pos = list(range(len(train))), len(train)
+    if args.longest_first:
+        order.sort(key=lambda i: -len(train[i][0]))
+        pos = 0
+    t0, seen, run_loss, run_n = time.perf_counter(), 0, 0.0, 0
+    for it in range(1, cfg["iters"] + 1):
+        if valid and (it == 1 or it % cfg["steps_per_eval"] == 0 or it == cfg["iters"]):
+            vl = evaluate()
+            print(f"iter {it}: val loss {vl:.4f}, peak mem {peak_gb():.1f} GB", flush=True)
+            if vl < best:
+                best = vl
+                save(model, cfg, os.path.join(adapter_path, "best"))
+        if pos >= len(order):
+            random.shuffle(order)
+            pos = 0
+        tokens, offset = train[order[pos]]
+        pos += 1
+        (l, k), grads = loss_and_grad(model, mx.array([tokens]), offset - 1, chunk)
+        opt.update(model, grads)
+        mx.eval(model.parameters(), opt.state, l)
+        run_loss += l.item()
+        run_n += 1
+        seen += len(tokens)
+        if it % cfg.get("steps_per_report", 10) == 0 or it == 1:
+            dt = time.perf_counter() - t0
+            print(f"iter {it}: train loss {run_loss / run_n:.4f}, {seen / dt:.0f} tok/s, "
+                  f"peak mem {peak_gb():.1f} GB, last len {len(tokens)}", flush=True)
+            run_loss, run_n = 0.0, 0
+        if it % cfg["save_every"] == 0:
+            save(model, cfg, adapter_path, it)
+    save(model, cfg, adapter_path, cfg["iters"])
+    print(f"done; best val loss {best:.4f} -> {adapter_path}/best", flush=True)
+
+
+if __name__ == "__main__":
+    main()
