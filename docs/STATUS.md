@@ -1,6 +1,12 @@
 # Status
 
 ## Latest
+**2026-10-29 (UTC) - first LB score**
+- **57691033 (31B v3, thinking 2048, 4.5 min): public 0.13** (~7.5/58). Practice panel24 gave 12/24 (50%),
+  so the hidden test repos are much harder for this agent than fastapi/rich. Field (PLAN, Oct 24): top 0.24,
+  public Budget-Aware notebook 0.22. The CLI shows no scorer runtime, so the 5.0 min cap stays unproven.
+- Mac LoRA run: waiting for the user to share the repo folder on the Mac through Remote Control.
+
 **2026-10-28 06:15 UTC = 07:15 Rome**
 - LB 57691033 still PENDING (~24 h in queue).
 - Milestone: **adapter export path, MLX -> PEFT -> submission** (CPU only).
