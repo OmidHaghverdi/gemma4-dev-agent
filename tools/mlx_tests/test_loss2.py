@@ -30,3 +30,8 @@ lb, _, gb = target_loss_and_grad(m, tok, offset - 1, 7); lb = mx.array(lb)
 A, B = dict(tree_flatten(ga)), dict(tree_flatten(gb))
 print(f"non-zero LoRA: loss {la.item():.6f} vs {lb.item():.6f}; max grad diff {max(float(mx.abs(A[k]-B[k]).max()) for k in A):.2e}; max |grad| {max(float(mx.abs(A[k]).max()) for k in A):.2e}")
 
+# the layer-by-layer backward in small token chunks/attention blocks (6 chunks, window 8), and the old
+# single-graph backward
+for kw in ({"block": 8}, {"block": 5}, {"layerwise": False}):
+    lc, _, gc = target_loss_and_grad(m, tok, offset - 1, 7, **kw); C = dict(tree_flatten(gc))
+    print(f"{kw}: loss {lc:.6f}; max grad diff vs mlx-lm {max(float(mx.abs(A[k]-C[k]).max()) for k in A):.2e}")

@@ -1,6 +1,24 @@
 # Status
 
 ## Latest
+**2026-10-30 ~00:50 UTC - Mac LoRA memory: layer-by-layer backward (CPU-tested, Mac probe pending)**
+- Cause of the remaining ~2.7 GB per 1k tokens: the backward pass as ONE MLX autograd graph. Even with
+  every layer checkpointed, MLX kept ~16x each layer's input alive (CPU model with the real E4B widths,
+  3-6 layers: 0.33 GB per layer per 2k tokens; KV sharing made it worse). On top of that, one E4B
+  layer's backward at full length holds ~770 KB/token (fp32), mostly MLP temporaries.
+- Fix (`tools/mlx_train_lora.py`, same math): forward stores each layer's input; backward by hand,
+  one layer at a time, each layer in 1,024-token chunks (after-attention part, attention in query
+  blocks, q/k/v part); KV-shared layers pass key/value gradients back to their producer. Forward and
+  validation use the same chunks. Tests: loss identical, gradients 4e-6 vs mlx-lm (also 5/8-token
+  chunks), 1e-5 vs fused attention at 4k; end-to-end probe/train/PEFT export OK, same losses as before.
+- CPU numbers (real widths, fp32, above weights): 3 layers 2k/4k/8k = 1.72/1.84/2.41 GB (before:
+  4k 3.38 with whole-layer backward; one graph 6 layers 2k 2.80). Extra layer now = its stored input
+  only (11-15 KB/token vs ~163). Projected Mac: ~10 GB at 8k, ~13 GB at 16k (not yet measured).
+- **Mac command** (one line after `cd ~/gemma4-dev-agent && git pull && source .venv/bin/activate`):
+  `for n in 8192 12288 16384; do python3 tools/mlx_train_lora.py -c tools/mlx_lora_e4b.yaml --iters 3 --longest-first --max-seq-length $n --steps-per-eval 1000 --val-batches 2; done`
+  Read the `train loss ... peak mem` lines; keep the largest length under ~16 GB as `max_seq_length`.
+  Fallbacks if 16k is over: `--attn-block 512`; then 12288. The iogpu wired-limit change should not be needed.
+
 **2026-10-29 late - Mac memory probes (real E4B, 24 GB Mac, GPU limit ~17.8 GB)**
 | trainer | 16k tokens | 8k tokens |
 |---|---|---|

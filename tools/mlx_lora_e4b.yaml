@@ -18,7 +18,7 @@ batch_size: 1
 iters: 1200                              # ~2 epochs over ~600 train examples
 learning_rate: 1.0e-4
 max_seq_length: 12288                    # longer examples are skipped; 88% of steps fit (data built to 16k)
-grad_checkpoint: true
+grad_checkpoint: true                     # ignored by mlx_train_lora.py (it recomputes layer by layer)
 steps_per_report: 10
 steps_per_eval: 100
 val_batches: -1

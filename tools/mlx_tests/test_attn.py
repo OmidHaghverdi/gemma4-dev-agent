@@ -16,13 +16,15 @@ m = gemma4.Model(gemma4.ModelArgs.from_dict(c)); mx.eval(m.parameters()); m.free
 linear_to_lora_layers(m, 6, {"rank": 4, "scale": 1.0, "dropout": 0.0, "keys": ["self_attn.q_proj","self_attn.k_proj","self_attn.v_proj","self_attn.o_proj","mlp.down_proj"]})
 m.update(tree_unflatten([(k, mx.random.normal(v.shape) * 0.05) for k, v in tree_flatten(m.trainable_parameters())]))
 mx.eval(m.parameters()); grad_checkpoint(m.layers[0])
-for L in (4096, 8192):
+for L in (2048, 4096):  # (the original path needs > 15 GB at 8k)
     tok = mx.random.randint(0, 512, (1, L + 1)); start = L - 200
     res = {}
+    # original: mlx fused attention, one autograd graph over checkpointed layers (mlx-lm's way);
+    # blockwise: the trainer (token chunks / query blocks of 256, layer-by-layer backward)
     for name in ("original", "blockwise"):
-        ca.disable() if name == "original" else ca.enable(m, block=256)
+        ca.disable()
         mx.clear_cache(); mx.reset_peak_memory()
-        l, n, g = target_loss_and_grad(m, tok, start, 256); mx.eval(g)
+        l, n, g = target_loss_and_grad(m, tok, start, 256, layerwise=name != "original", block=256); mx.eval(g)
         res[name] = (l, dict(tree_flatten(g)), mx.get_peak_memory() / 1e9)
     (la, A, pa), (lb, B, pb) = res["original"], res["blockwise"]
     d = max(float(mx.abs(A[k] - B[k]).max()) for k in A); gmax = max(float(mx.abs(A[k]).max()) for k in A)

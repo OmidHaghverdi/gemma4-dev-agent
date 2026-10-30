@@ -6,17 +6,18 @@ usage: python3 tools/mlx_train_lora.py -c tools/mlx_lora_e4b.yaml [--iters N] [-
 --longest-first is the memory probe: it trains on the longest examples first, prints every
 iteration with the peak memory since the previous line, and saves no adapter. Examples longer than
 --max-seq-length are skipped, not truncated.
---attn-block: blockwise attention (tools/mlx_chunked_attention.py); 0 = mlx's fused attention, whose
-gradient holds full length x length scores (the 16k probe peaked at 138-149 GB with it).
+--attn-block: query block of the attention core and token chunk of the layer-by-layer backward
+(default 1024; lower = less memory, slower). 0 = one chunk (the whole example).
 
 Why not `mlx_lm.lora`: its loss builds logits for every position, (tokens x 262,144 vocab) in fp32
 plus their gradient: ~4 GB per 1k tokens, so even 4k-token steps ran out of the Mac's ~18 GB GPU
 budget. Each example here trains only its last assistant turn (mask_prompt), so this loss runs the
 backbone, keeps hidden states only for the target tokens, and runs the vocabulary projection
-eagerly in chunks (--chunk tokens at a time), then backpropagates dL/dhidden into the LoRA weights.
-Layers are gradient-checkpointed as in mlx-lm. Loss and gradients match mlx-lm's default loss
-(checked on a tiny Gemma 4 on CPU). Data and adapters use mlx-lm's formats, so
-`mlx_lm.generate --adapter-path` and tools/mlx_to_peft.py work on the output.
+eagerly in chunks (--chunk tokens at a time), then backpropagates dL/dhidden into the LoRA weights
+one decoder layer at a time (recomputed from its stored input, in token chunks around a blockwise
+attention core), so memory holds the 42 layer inputs plus one chunk of one layer. Loss and gradients
+match mlx-lm's default loss (checked on a tiny Gemma 4 on CPU: tools/mlx_tests/). Data and adapters
+use mlx-lm's formats, so `mlx_lm.generate --adapter-path` and tools/mlx_to_peft.py work on the output.
 """
 import argparse
 import json
@@ -29,9 +30,8 @@ import mlx.core as mx
 import mlx.nn as nn
 import mlx.optimizers as optim
 import yaml
-from mlx.utils import tree_flatten
+from mlx.utils import tree_flatten, tree_map_with_path, tree_unflatten
 from mlx_lm.tuner.datasets import ChatDataset
-from mlx_lm.tuner.trainer import grad_checkpoint
 from mlx_lm.tuner.utils import linear_to_lora_layers
 from mlx_lm.utils import load
 
@@ -61,19 +61,217 @@ def _chunk_ce(lm, h, t):
     return nn.losses.cross_entropy(logits, t).astype(mx.float32).sum()
 
 
-def target_loss_and_grad(model, tokens, start, chunk, grad=True):
+# One gemma4_text.DecoderLayer (mlx-lm 0.32.2, dense, no KV cache) split at the attention core:
+# everything before and after it works token by token, so its backward can run in token chunks.
+# tools/mlx_tests/test_loss2.py checks the split against mlx-lm's own model and loss.
+def _stage_qkv(layer, x, pos, own_kv):
+    """Input norm -> rotated queries (and keys/values when the layer has its own), for the tokens
+    of x, which start at position pos."""
+    a = layer.self_attn
+    B, L, _ = x.shape
+    h = layer.input_layernorm(x)
+    q = a.q_norm(a.q_proj(h).reshape(B, L, a.n_heads, a.head_dim))
+    out = [a.rope(q.transpose(0, 2, 1, 3), offset=pos)]
+    if own_kv:
+        k = a.k_proj(h).reshape(B, L, a.n_kv_heads, a.head_dim)
+        v = k if a.use_k_eq_v else a.v_proj(h).reshape(B, L, a.n_kv_heads, a.head_dim)
+        out += [a.rope(a.k_norm(k).transpose(0, 2, 1, 3), offset=pos), a.v_norm(v).transpose(0, 2, 1, 3)]
+    return out
+
+
+def _stage_out(layer, x, o, pli):
+    """Attention output (B, L, heads * head_dim) and the layer input x -> layer output."""
+    h = x + layer.post_attention_layernorm(layer.self_attn.o_proj(o))
+    h = h + layer.post_feedforward_layernorm(layer.mlp(layer.pre_feedforward_layernorm(h)))
+    if layer.per_layer_input_gate is not None and pli is not None:
+        g = nn.gelu_approx(layer.per_layer_input_gate(h)) * pli
+        h = h + layer.post_per_layer_input_norm(layer.per_layer_projection(g))
+    if layer.layer_scalar is not None:
+        h = h * layer.layer_scalar
+    return h
+
+
+def _attn_blocks(layer, L, block, window):
+    """(start, end, first key, mask) per query block: all earlier keys, or the sliding window."""
+    win = window if layer.self_attn.is_sliding else None
+    for s in range(0, L, block):
+        e = min(s + block, L)
+        lo = 0 if win is None else max(0, s - win + 1)
+        yield s, e, lo, mlx_chunked_attention._block_mask(s, e, lo, win)
+
+
+def _qkv_o(layer, x, kv, block, window):
+    """q, k, v (B, heads, L, head_dim) and the attention output (B, L, heads * head_dim), evaluated
+    in token chunks / query blocks. kv: the earlier layer's keys/values for KV-shared layers."""
+    a, (B, L, _) = layer.self_attn, x.shape
+    parts = []
+    for s in range(0, L, block):
+        parts.append(_stage_qkv(layer, x[:, s:s + block], s, kv is None))
+        mx.eval(parts[-1])
+    q = mx.concatenate([p[0] for p in parts], axis=2)
+    k, v = kv if kv is not None else [mx.concatenate([p[j] for p in parts], axis=2) for j in (1, 2)]
+    del parts
+    mx.eval(q, k, v)
+    o = []
+    for s, e, lo, m in _attn_blocks(layer, L, block, window):
+        o.append(mx.fast.scaled_dot_product_attention(q[:, :, s:e], k[:, :, lo:e], v[:, :, lo:e],
+                                                      scale=a.scale, mask=m))
+        mx.eval(o[-1])
+    o = mx.concatenate(o, axis=2).transpose(0, 2, 1, 3).reshape(B, L, -1)
+    mx.eval(o)
+    return q, k, v, o
+
+
+def recorded_forward(lm, inputs, block, keep=True):
+    """Eager forward of the backbone, each decoder layer in token chunks / query blocks (the same
+    stages as layerwise_backward), so no full-length MLP activation is ever built. mlx-lm's model
+    loop still does the embeddings, per-layer inputs and KV sharing. keep: also return each layer's
+    inputs for layerwise_backward. Returns (last layer output before the final norm, records)."""
+    layers, window = lm.model.layers, lm.args.sliding_window
+    cls = type(layers[0])
+    current = cls.__call__
+    records, last = [], []
+
+    def staged(layer, x, mask=None, cache=None, per_layer_input=None, shared_kv=None, offset=None):
+        assert cache is None and not offset and not layer.enable_moe, "training forward: no KV cache, dense"
+        L = x.shape[1]
+        _, k, v, o = _qkv_o(layer, x, shared_kv, block, window)
+        h = []
+        for s in range(0, L, block):
+            pli = None if per_layer_input is None else per_layer_input[:, s:s + block]
+            h.append(_stage_out(layer, x[:, s:s + block], o[:, s:s + block], pli))
+            mx.eval(h[-1])
+        h = mx.concatenate(h, axis=1)
+        mx.eval(h)
+        if keep:
+            records.append({"x": x, "pli": per_layer_input, "kv": shared_kv})
+        last[:] = [h]
+        return h, (k, v), 0
+
+    cls.__call__ = staged
+    try:
+        lm.model(inputs)  # the final norm is applied by the caller
+    finally:
+        cls.__call__ = current
+    assert len(records) == (len(layers) if keep else 0)
+    return last[0], records
+
+
+def _vjp_params(layer, names, vals, f, primals, cot):
+    """mx.vjp of f(*primals) with respect to the layer's LoRA weights and the primals."""
+    n = len(vals)
+
+    def fn(*p):
+        layer.update(tree_unflatten(list(zip(names, p[:n]))))
+        return f(*p[n:])
+
+    _, vj = mx.vjp(fn, vals + primals, cot)
+    layer.update(tree_unflatten(list(zip(names, vals))))  # drop the traced copies
+    return vj[:n], vj[n:]
+
+
+def layerwise_backward(model, records, h_last, start, g_hidden, block=1024):
+    """LoRA gradients of sum(norm(h_last)[:, start:] * g_hidden), one decoder layer at a time.
+
+    The same chain rule as one autograd pass over the whole model, but evaluated in a fixed order
+    with bounded memory. One autograd graph over all layers (even with mx.checkpoint on every
+    layer) let MLX keep far more alive (docs/MAC_LORA.md). Here each layer is recomputed from its
+    recorded input and differentiated in three evaluated stages: the token-wise part after the
+    attention core (o_proj, norms, MLP, per-layer input) in chunks of `block` tokens, the attention
+    core in blocks of `block` queries (sliding layers only see their window), then the token-wise
+    part before it (q/k/v) in chunks. KV-shared layers (the last ones in Gemma 4 reuse an earlier
+    layer's keys/values) send their key/value gradients back to the producing layer, which comes
+    later in this loop.
+    """
+    lm = text_model(model)
+    layers, prev, window = lm.model.layers, lm.model.previous_kvs, lm.args.sliding_window
+    _, (dh,) = mx.vjp(lambda h: [lm.model.norm(h)[:, start:]], [h_last], [g_hidden])
+    mx.eval(dh)
+    dkv, flat = {}, {}
+    full = [k for k, _ in tree_flatten(model.trainable_parameters())]
+    # parameter path prefix of the decoder layers, e.g. "language_model.model.layers."
+    i0 = next(i for i, l in enumerate(layers) if tree_flatten(l.trainable_parameters()))
+    n0 = f"{i0}." + tree_flatten(layers[i0].trainable_parameters())[0][0]
+    pre = next(k for k in full if k.endswith(".layers." + n0))[:-len(n0)]
+    for i in reversed(range(len(layers))):
+        r, layer, a = records[i], layers[i], layers[i].self_attn
+        records[i] = None
+        assert not layer.enable_moe
+        x, pli, own = r["x"], r["pli"], r["kv"] is None
+        assert own == a.has_kv
+        B, L, _ = x.shape
+        chunks = [(s, min(s + block, L)) for s in range(0, L, block)]
+        params = tree_flatten(layer.trainable_parameters())
+        names, vals = [k for k, _ in params], [v for _, v in params]
+        acc = [mx.zeros_like(v) for v in vals]
+
+        q, k, v, o = _qkv_o(layer, x, r["kv"], block, window)  # recompute, no gradients yet
+
+        # stage 3: after the attention core, token chunks
+        dx, do = [], []
+        for s, e in chunks:
+            p_s = None if pli is None else pli[:, s:e]
+            g, (dxs, dos) = _vjp_params(layer, names, vals, lambda xx, oo: [_stage_out(layer, xx, oo, p_s)],
+                                        [x[:, s:e], o[:, s:e]], [dh[:, s:e]])
+            acc = [u + w for u, w in zip(acc, g)]
+            mx.eval(acc, dxs, dos)
+            dx.append(dxs)
+            do.append(dos)
+        del o
+        do = mx.concatenate(do, axis=1).reshape(B, L, a.n_heads, -1).transpose(0, 2, 1, 3)
+
+        # stage 2: attention core, query blocks
+        dq, dk, dv = [], mx.zeros_like(k), mx.zeros_like(v)
+        for s, e, lo, m in _attn_blocks(layer, L, block, window):
+            _, (gq, gk, gv) = mx.vjp(
+                lambda qq, kk, vv: [mx.fast.scaled_dot_product_attention(qq, kk, vv, scale=a.scale, mask=m)],
+                [q[:, :, s:e], k[:, :, lo:e], v[:, :, lo:e]], [do[:, :, s:e]])
+            dk[:, :, lo:e] = dk[:, :, lo:e] + gk
+            dv[:, :, lo:e] = dv[:, :, lo:e] + gv
+            mx.eval(gq, dk, dv)
+            dq.append(gq)
+        del do, q, k, v
+        dq = mx.concatenate(dq, axis=2)
+        if not own:  # keys/values belong to an earlier layer
+            j = prev[i]
+            dkv[j] = [dkv[j][0] + dk, dkv[j][1] + dv] if j in dkv else [dk, dv]
+        elif i in dkv:  # this layer's keys/values were also used by KV-shared layers
+            dk, dv = dk + dkv[i][0], dv + dkv[i][1]
+            del dkv[i]
+
+        # stage 1: input norm and q/k/v projections, token chunks
+        for c, (s, e) in enumerate(chunks):
+            cot = [dq[:, :, s:e]] + ([dk[:, :, s:e], dv[:, :, s:e]] if own else [])
+            g, (dxs,) = _vjp_params(layer, names, vals, lambda xx: _stage_qkv(layer, xx, s, own),
+                                    [x[:, s:e]], cot)
+            acc = [u + w for u, w in zip(acc, g)]
+            dx[c] = dx[c] + dxs
+            mx.eval(acc, dx[c])
+        dh = mx.concatenate(dx, axis=1)
+        mx.eval(dh, list(dkv.values()))
+        flat.update((f"{pre}{i}.{name}", g) for name, g in zip(names, acc))
+    assert not dkv and len(flat) == len(full)
+    return tree_map_with_path(lambda path, _: flat[path], model.trainable_parameters())
+
+
+def target_loss_and_grad(model, tokens, start, chunk, grad=True, layerwise=True, block=1024):
     """Mean cross-entropy over targets[start:] and its LoRA gradients, equal to mlx-lm's masked
     default loss (target j, predicting tokens[j + 1], is trained when j >= start = offset - 1).
 
     MLX is lazy: a summed graph over all chunks keeps every chunk's logits alive at once, so the
     vocabulary head runs eagerly chunk by chunk here, giving the loss and dL/dhidden with one chunk
-    of logits in memory. The LoRA gradients then come from one backward pass of the surrogate
-    sum(hidden * dL/dhidden), whose gradient equals the true one (chain rule). Cost: one extra
-    forward pass. Returns (loss, n_targets, grads or None).
+    of logits in memory. The LoRA gradients then come from a backward pass of the surrogate
+    sum(hidden * dL/dhidden), whose gradient equals the true one (chain rule), run layer by layer
+    (layerwise_backward; layerwise=False: one autograd pass over the model, the old way).
+    Returns (loss, n_targets, grads or None).
     """
     lm = text_model(model)
     inputs, targets = tokens[:, :-1], tokens[:, 1:][:, start:]
-    hidden = lm.model(inputs)[:, start:, :]
+    if layerwise:
+        h_last, records = recorded_forward(lm, inputs, block, keep=grad)
+        hidden = lm.model.norm(h_last)[:, start:, :]
+    else:
+        hidden = lm.model(inputs)[:, start:, :]
     mx.eval(hidden)
     n = targets.shape[1]
     total, g_parts = 0.0, []
@@ -91,6 +289,8 @@ def target_loss_and_grad(model, tokens, start, chunk, grad=True):
         return total / n, n, None
     g_hidden = (mx.concatenate(g_parts, axis=1) / n).astype(hidden.dtype)
     del hidden, g_parts
+    if layerwise:
+        return total / n, n, layerwise_backward(model, records, h_last, start, g_hidden, block)
 
     def surrogate(m):
         h = text_model(m).model(inputs)[:, start:, :]
@@ -153,11 +353,10 @@ def main():
     linear_to_lora_layers(model, n_layers, cfg["lora_parameters"])
     n_train = sum(v.size for _, v in tree_flatten(model.trainable_parameters()))
     print(f"LoRA parameters: {n_train / 1e6:.2f} M over {n_layers} layers", flush=True)
-    if cfg.get("grad_checkpoint", True):
-        grad_checkpoint(model.layers[0])
+    # (no grad_checkpoint: layerwise_backward recomputes each layer itself)
     if args.attn_block:
-        window = mlx_chunked_attention.enable(model, args.attn_block)
-        print(f"blockwise attention: {args.attn_block}-query blocks, sliding window {window}", flush=True)
+        print(f"layer-by-layer forward/backward: {args.attn_block}-token chunks and query blocks, "
+              f"sliding window {text_model(model).args.sliding_window}", flush=True)
 
     max_len = cfg["max_seq_length"]
     train, skip_t = load_split(os.path.join(cfg["data"], "train.jsonl"), tokenizer, max_len)
@@ -175,7 +374,8 @@ def main():
         n = len(valid) if cfg["val_batches"] == -1 else min(len(valid), cfg["val_batches"])
         tot = toks = 0.0
         for tokens, offset in valid[:n]:
-            l, k, _ = target_loss_and_grad(model, mx.array([tokens]), offset - 1, chunk, grad=False)
+            l, k, _ = target_loss_and_grad(model, mx.array([tokens]), offset - 1, chunk, grad=False,
+                                           block=args.attn_block or len(tokens))
             tot += l * k
             toks += k
         model.train()
@@ -204,7 +404,8 @@ def main():
             pos = 0
         tokens, offset = train[order[pos]]
         pos += 1
-        l, k, grads = target_loss_and_grad(model, mx.array([tokens]), offset - 1, chunk)
+        l, k, grads = target_loss_and_grad(model, mx.array([tokens]), offset - 1, chunk,
+                                           block=args.attn_block or len(tokens))
         opt.update(model, grads)
         mx.eval(model.parameters(), opt.state)
         run_loss += l

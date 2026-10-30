@@ -26,11 +26,42 @@ peaked at 13.0 GB for 2,048 tokens, and on the Mac it ran out of memory even at 
 trainer computes logits only for the trained last turn, 256 tokens at a time, eagerly: 1.7 GB
 for the same 2,048-token case and flat as the trained turn grows (3.3 GB at 1k and 2k trained tokens
 with 512-token chunks), same loss and gradients to 1e-5 (tested on CPU). Layer checkpointing
-does work on Gemma 4 (checked). The second cost was attention: mlx's fused attention keeps full
+runs on Gemma 4, but does not bound memory there (third cost, below). The second cost was attention: mlx's fused attention keeps full
 length x length scores in its gradient, so the first Mac probe peaked at 138-149 GB for 15.5-16.2k
 tokens (swap; ~100 tok/s). `tools/mlx_chunked_attention.py` runs attention in checkpointed blocks of
 1,024 queries, and sliding-window layers (5 of 6 in E4B) only see their 512-key window: on a tiny
 Gemma 4 at 4k tokens, 4.55 GB -> 1.38 GB with the same loss and gradients (to 2e-7).
+
+**Third cost (Oct 30): the backward pass as one MLX graph.** With both fixes the Mac still needed
+~2.7 GB per 1k tokens (22.7 GB at 8.2k, 42.5-44.8 GB at 16k). A CPU model with the real E4B widths
+(hidden 2560, MLP 10240, head_dim 256/512, PLE 256, window 512, real vocabulary; 3-6 layers, fp32;
+`tools/mlx_tests/prof_wide.py`) showed why: one autograd pass over all layers, even with
+`grad_checkpoint` on every layer, kept ~0.33 GB per layer per 2k tokens alive (~16x a layer's
+checkpointed input; KV sharing made it worse: 1.37 -> 0.99 GB at 1k with it off). The same
+checkpointing on a plain layer stack does bound memory, so it is MLX's scheduling of this graph.
+Second, a single E4B layer's backward at full length holds ~770 KB per token in fp32 (the MLP
+backward keeps ~12 tokens x 10,240 temporaries; norms/projections/residuals the rest).
+Fix in `tools/mlx_train_lora.py`: the forward runs layer by layer and stores each layer's input
+(~5 KB per token per layer in bf16); the backward then goes layer by layer by hand (mx.vjp, evaluated
+before the next layer), and inside each layer in token chunks of 1,024 (`--attn-block`): the part
+after the attention core (o_proj, norms, MLP, per-layer input), the attention core in query blocks
+(sliding layers only see their window), then q/k/v. KV-shared layers send their key/value gradients
+back to the producing layer. The forward and the validation pass use the same chunks, so no
+full-length MLP activation is built anywhere. Same loss and gradients (test_loss2: 4e-6 vs mlx-lm,
+also with 5- and 8-token chunks; test_attn: 1e-5 vs fused attention + one graph at 4k).
+
+CPU, real widths, fp32, peak above the weights (GB):
+| backward | layers | 1k | 2k | 4k | 8k |
+|---|---|---|---|---|---|
+| one graph, checkpointed layers (before) | 6 | 1.62 | 2.80 | | |
+| layer by layer, whole layer at once | 3 | | 1.73 | 3.38 | |
+| layer by layer, token chunks (now) | 3 | | 1.72 | 1.84 | 2.41 |
+| same, with the forward not yet chunked | 6 | | 1.82 | 2.02 | 3.61 |
+~1.65 GB of each row is the vocabulary head chunk (256 tokens x 262k, fp32), constant in length. Each
+extra layer now adds only its stored input (11-15 KB per token in fp32; was ~163 KB). 8k breakdown,
+3 layers: forward 1.14, head 2.06, backward 2.41. Projection for the Mac (bf16, 42 layers, weights
+~6 GB): stored inputs ~0.25 GB per 1k tokens + one layer's work ~1-2 GB: ~10 GB at 8k, ~13 GB at 16k
+(the CPU over-predicted the old Mac slope by ~1.3x). Not measured on Metal yet: the probe below.
 
 All data files hold task text: keep them under `data/` (gitignored), never upload them publicly.
 
@@ -60,14 +91,16 @@ All data files hold task text: keep them under `data/` (gitignored), never uploa
    ```
    `--patch-template` makes the local model's chat template default to thinking on, as vLLM serves it.
    Re-downloading the model undoes it; the trainer refuses to start on an unpatched template.
-4. Memory probe, longest examples first (prints peak memory per iteration):
+4. Memory probe, longest examples first (prints peak memory per iteration), at 8k, 12k and 16k:
    ```
-   python3 tools/mlx_train_lora.py -c tools/mlx_lora_e4b.yaml --iters 3 --longest-first \
-       --max-seq-length 16384 --steps-per-eval 1000 --val-batches 2
+   for n in 8192 12288 16384; do python3 tools/mlx_train_lora.py -c tools/mlx_lora_e4b.yaml \
+       --iters 3 --longest-first --max-seq-length $n --steps-per-eval 1000 --val-batches 2; done
    ```
-   Each line shows the peak since the previous line; the probe saves no adapter. If it fits under
-   ~17 GB, set `max_seq_length: 16384` in the config; if not, try 12288 (default), then 8192, or
-   `--attn-block 512`. Then a short smoke test: `... --iters 20 --steps-per-eval 10 --val-batches 5`.
+   Each line shows the peak since the previous line; the probe saves no adapter. Pick the largest
+   length whose `train loss` lines stay under ~16 GB and set it as `max_seq_length` in the config
+   (default 12288). If 16k is just over, `--attn-block 512` lowers the per-layer part (slower); if a
+   run starts swapping (tok/s collapses), stop it with Ctrl-C. Then a short smoke test:
+   `... --iters 20 --steps-per-eval 10 --val-batches 5`.
 5. Full run (~1,200 iterations; several hours, best overnight with the Mac plugged in):
    ```
    caffeinate -i python3 tools/mlx_train_lora.py -c tools/mlx_lora_e4b.yaml

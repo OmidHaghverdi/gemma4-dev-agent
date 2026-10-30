@@ -9,6 +9,9 @@ layers (5 of every 6 E4B layers, window 512). Peak attention memory then grows w
 block x L on full layers and block x (block + window) on sliding ones.
 
 Training only: with a KV cache (generation) or short inputs the original function runs.
+
+Since Oct 30 tools/mlx_train_lora.py runs attention blockwise itself (layer by layer, with
+_block_mask from here) and no longer patches gemma4_text; enable() is kept for the CPU tests.
 """
 import mlx.core as mx
 from mlx_lm.models import gemma4_text
