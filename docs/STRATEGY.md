@@ -1,0 +1,81 @@
+# Strategy to the end (written 2026-10-30, 33 days left)
+
+## The rules that decide it (read from the competition pages, Oct 30)
+| prize | amount | how it is won | deadline |
+|---|---|---|---|
+| Main track | $37k / $18k / $10k | top 3 on the **private** leaderboard, best of our 2 final picks | Dec 2 |
+| Small model bonus | $10k, one winner | highest-ranking final pick whose base is **E2B or E4B**; it must be one of our 2 final picks; LoRA allowed | Dec 2 |
+| Paper track | $35k over 3 papers | separate competition (sign up), Kaggle Writeup, max 3,000 words, judged 0-5 on Novelty, Quality (generality), Relevance, Verifiability, Clarity (equal weight) | **Nov 12** |
+Ties (main, small model and paper): **the earlier submission wins**. Code notebook for the paper is
+optional; a private one is made public after the paper deadline.
+
+## Where everyone stands (Oct 30)
+- Main: 4,221 teams. Top 0.29 (one team), 0.24 (6), 0.22 (57), 0.20 (246), 0.18 (618). Medal lines
+  (if the usual Kaggle rules apply): gold ~top 18 (0.22-0.24), silver top 5% (0.20), bronze top 10% (0.18).
+  We are rank 2,641 at 0.13. Anchor 57816215 (public 0.24 notebook) is scoring.
+- Small model: 354 teams. Top 0.10 (4 teams = ~6/58 tasks), 0.08 (29), 0.06 (79). The gap
+  between 0.06 and the lead is 2-3 tasks: inside the noise.
+- Public LB = 58 tasks, 1 task = 1.7 points; ~15% of tasks flip between identical runs.
+
+## Honest odds and where to put the effort
+1. **Paper track: best expected value.** Judged on content, not leaderboard luck, few entrants
+   compared with 4,221 teams, and it rewards exactly what we have measured. The abstract's theme is
+   "an agent equally capable offline, on consumer hardware": our laptop training result fits it.
+2. **Small model $10k: a real chance.** The lead is ~6/58. An E4B agent that reliably solves 8-10/58
+   (0.14-0.17) would very likely win. This needs a real gain, not luck: E4B scored 2-5/24 on easy
+   public repos.
+3. **Main track: aim for a medal, not a prize.** Getting to the 0.20-0.24 pack is cheap (public
+   configs + our tools). A top-3 finish needs ~+4 tasks over a pack of hundreds; nobody has shown
+   how, so we do not plan around it, but our best 31B config still goes in final slot 1.
+
+## Paper (due Nov 12; submit by Nov 11, earlier wins ties)
+Working title: "A developer agent trained and tuned on a laptop: what actually limits small Gemma 4
+agents." Sections, each with numbers we already have or will have by Nov 8:
+- Tool-call parser corruption: edit_file/write_file arguments corrupted in ~25% of public-trace
+  calls vs 0/1135 for single-argument run_command; the install-then-heredoc tool design.
+- Deterministic localisation (loc.py, BM25 + stemming + path words): Hit@5 70.5 -> 82.2% on 129 tasks.
+- Memory-bounded LoRA training of Gemma 4 E4B on a 24 GB laptop: three costs found and removed
+  (full-vocabulary logits; fused attention gradient; one autograd graph over KV-shared layers),
+  44.8 GB -> 12.3 GB at 16k tokens, same gradients (tests), ~340 tok/s.
+- 31B -> E4B distillation result on Kaggle (panel24 with/without the adapter; fallback without
+  q/k/v on KV-shared layers if vLLM rejects it).
+- Evaluation noise: how many repeats a claimed gain needs (flip rate, identical files 0.12-0.22).
+Verifiability: tables, exact configs, the test scripts. Code: publish only the general parts (the
+MLX trainer and its tests, the loc benchmark) in a public notebook, not the agent itself, which
+stays private until Dec 2 (competitors could copy it).
+Plan: outline Nov 2, numbers frozen Nov 8, full draft Nov 9, user review Nov 10, submit Nov 11.
+
+## Small model (the $10k)
+E4B's strengths are speed (~2 min/task) and the trainable adapter. Levers, in order:
+1. **Use the spare time.** E4B leaves most of the cap unused. Add a test-and-retry loop: after a
+   patch, run the tests the toolkit finds; on failure, revert and try once more with the failure
+   output. Same budget rules, no parallel calls needed.
+2. **The adapter** (trained; Kaggle check waits for the GPU reset). Keep it only if panel24 shows
+   a clear gain over base E4B (5, 2, 3 /24).
+3. **More distillation data**: a 31B run over all 72 sound public tasks (more resolved traces),
+   then LoRA v2 on the Mac (overnight, free).
+4. Submit E4B to the leaderboard early and often (ties go to the earlier submission).
+
+## Main track
+1. Anchor score (57816215) decides the base: theirs (if ~0.2+) or ours.
+2. One change per daily submission: tool-call budget (28 calls / 8 min vs ours 50 / 4.5),
+   their prompt vs ours, plus loc.py on their agent.
+3. Last week: resubmit the best 2-3 to average the noise, then pick.
+
+## Calendar
+| when | main (31B) | small model (E4B) | paper |
+|---|---|---|---|
+| Oct 31-Nov 2 | anchor lands; first variant | fallback adapter done | outline |
+| GPU reset | - | panel24 adapter run (~1 h) | - |
+| Nov 3-8 | 1 LB submission/day, alternating with E4B | test-and-retry loop, first E4B LB submission | experiments, numbers frozen Nov 8 |
+| Nov 9-11 | continue | continue | draft, review, **submit Nov 11** |
+| Nov 12-25 | variants | data run + LoRA v2, E4B variants | - |
+| Nov 25 | entry/merge deadline (we are registered) | | |
+| Nov 26-Dec 2 | repeats; pick final 1 (best 31B) | pick final 2 (best E4B) | - |
+
+Budget: ~1 LB submission/day (one scoring at a time, 14-33 h queue), GPU ~15 real 4xL4 h/week
+(practice runs only; the scorer's compute is free), the Mac for all training.
+
+## Decisions for the user
+- Paper: go? (recommended) And how much of the agent to describe before Dec 2.
+- Use most daily slots from now on (recommended; we have used 2 of ~35).
