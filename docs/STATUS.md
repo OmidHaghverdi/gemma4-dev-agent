@@ -1,6 +1,13 @@
 # Status
 
 ## Latest
+**2026-10-30 ~21:40 UTC - plan agreed: paper track + daily submissions (docs/STRATEGY.md)**
+- User said go for both. Paper outline: docs/paper/OUTLINE.md (submit Nov 11).
+- Next LB candidate built and validated (adk-submission 0.2.13, in the cloud with the wheelhouse):
+  `dist/submission_b28.zip` = agent/ + variant `31b-b28` (28 tool calls, 5.5 min, 240 s timeout;
+  thinking 1024 as current agent/). sha256 cb395a8678053d8a... Waits for 57816215 to finish scoring
+  and for the user's yes.
+
 **2026-10-30 ~20:15 UTC - LB anchor submitted (user ran it)**
 - **57816215**: public notebook `honghanhhh/gemma-4-baseline-lb-0-24`, unchanged (31B; 8 min cap,
   **28 tool calls**, 240 s command timeout, keeps edit_file/write_file). Same configs as

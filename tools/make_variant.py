@@ -44,6 +44,10 @@ VARIANTS = {
     ]},
     # Time-cap test: 5.0 min is the most the 10.5 h rule allows (STATUS "Time-cap projection").
     "31b-cap5": {"max_time_minutes": 5.0},
+    # Budget style of the public 0.22/0.24 notebooks: few tool calls, long cap (theirs: 28 calls,
+    # 8 min, 240 s timeout). 8 min x 120 tasks could pass 12 h if the call cap does not bind for
+    # our agent, so 5.5 min (worst case ~10.9 h scorer-calibrated, STATUS "Time-cap projection").
+    "31b-b28": {"max_tool_calls": 28, "max_time_minutes": 5.5, "timeout_seconds": 240},
 }
 
 
