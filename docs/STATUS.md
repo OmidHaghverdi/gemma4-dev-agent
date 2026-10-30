@@ -1,6 +1,17 @@
 # Status
 
 ## Latest
+**2026-10-30 ~20:15 UTC - LB anchor submitted (user ran it)**
+- **57816215**: public notebook `honghanhhh/gemma-4-baseline-lb-0-24`, unchanged (31B; 8 min cap,
+  **28 tool calls**, 240 s command timeout, keeps edit_file/write_file). Same configs as
+  `flexonafft/gemma-4-budget-aware-coding-agent-v2` (0.22) except a reworded system prompt.
+  Purpose: anchor our 0.13 (57691033) against the field. ~0.2 -> our agent is the gap;
+  ~0.13 -> our score was noise / scorer is harsh.
+- Biggest config difference to ours: they bound the budget by tool calls (28) with a long time cap;
+  we use 4.5 min / 50 calls and 46% of our panel runs hit the time cap. Test on panel24 when the
+  GPU quota resets (also the queued g4-panel24-e4b-lora run).
+- Kit files are in runs/anchor_lb024 and runs/anchor_budget_aware on the Mac (not committed).
+
 **2026-10-30 evening - first full E4B LoRA run on the Mac (done)**
 - 1,200 iterations (~1.2 epochs over 981 examples, max 16k), r16, all 42 layers, lr 1e-4, ~337 tok/s,
   train peaks 8-12.4 GB. Validation (50 examples): 0.678 (start) -> 0.582 (100) -> 0.546 (400) ->
