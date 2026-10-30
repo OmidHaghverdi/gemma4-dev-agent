@@ -44,7 +44,9 @@ Small agents, small machines: measuring what limits Gemma 4 developer agents, an
 
 ## 5. Budget and commit behaviour (~350)
 - Time-cap projection table (STATUS): 46% of runs hit the 4.5 min cap; scorer overhead ~57 s/task.
-- No-patch runs 10/8/7 per 24 over prompt versions; probe-script time share 42/35/28%.
+- No-patch runs 10/8/7 per 24 over prompt versions; probe-script time share 42/35/28%. Only v1-v3:
+  later configs rose again (t1024 33%, cap5 36%), so do not call it a trend.
+- Calls rarely bind for us: median 15.5-21 per run at a 50-call budget; 1-6 of 24 runs exceed 28.
 - Thinking budget 2048 vs 1024: same 12/24, 243 vs 223 s/task.
 - TODO: tool-call budget experiment (28 calls; LB 57816215 anchor and our b28 variant).
 
@@ -57,12 +59,15 @@ Small agents, small machines: measuring what limits Gemma 4 developer agents, an
      backward in token chunks, KV gradients routed to the producing layer (42-45 -> 12.3 GB at 16k).
 - Table: Mac peaks 8k/12k/16k = 9.6/10.9/12.3 GB; 340 tok/s (was 180).
 - Verification: test_loss2 (4e-6 vs mlx-lm), test_attn (1e-5 vs fused at 4k).
-- Training run: 981 examples, val 0.678 -> 0.515, second epoch overfits; o_proj+MLP fallback: TODO (training).
+- Training run: 981 examples, val 0.678 -> 0.515, second epoch overfits. Fallback (o_proj+MLP) still training: best so far
+  0.5236 at iter 800, so no comparison claim until it finishes.
 - Generality: applies to any MLX model with KV sharing / sliding windows (Gemma 3n, Gemma 4).
 - TODO: Kaggle panel24 result with the adapter (GPU reset), and the vLLM q-only LoRA question.
 
 ## 7. How much evidence a claimed gain needs (~300)
-- Per-task flip rate ~25% between identical panel24 runs; union/both 14/8 of 24.
+- Per-task flip rate ~25% between panel24 v1 and v2; union/both 14/8 of 24. These were NOT identical
+  runs (v2 changed the run_command wording) and we have no identical repeat yet. Need one: base E4B
+  panel24 rerun, which also gives the adapter a same-day baseline. PLAN's ~15% is a public figure.
 - (pub) identical files 0.12-0.22 on the public LB; 58 tasks, 1 task = 1.7 points.
 - Leaderboard shape Oct 30: 4,221 teams, 0.20 (246 teams), 0.18 (618): most rank gaps are noise.
 - Recommendation: report repeated runs or task-level unions, not single scores.
@@ -76,6 +81,11 @@ blockwise attention, MLX. TODO: exact citations.
 In-sample public repos, small panels, one training run.
 
 ## Asset checklist
+- [ ] pitch for a named prize: Best Paper $15k, Best New Resource $10k (the laptop trainer fits),
+      Best New Application $10k
+- [ ] shared code goes on Kaggle (notebook or the competition forum) and counts as OSI-licensed
+      (General Rules 6b)
+- [ ] no Competition Data or task text in the paper or the notebook (rule 4b)
 - [ ] user joins the paper-track competition (website, accept rules)
 - [ ] public notebook: MLX trainer + tests only (loc.py is part of the agent); attach nothing private
 - [ ] figures: memory vs length (3 bars per length), Hit@k, flip-rate chart

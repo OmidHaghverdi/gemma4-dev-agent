@@ -5,7 +5,7 @@
 |---|---|---|---|
 | Main track | $37k / $18k / $10k | top 3 on the **private** leaderboard, best of our 2 final picks | Dec 2 |
 | Small model bonus | $10k, one winner | highest-ranking final pick whose base is **E2B or E4B**; it must be one of our 2 final picks; LoRA allowed | Dec 2 |
-| Paper track | $35k over 3 papers | separate competition (sign up), Kaggle Writeup, max 3,000 words, judged 0-5 on Novelty, Quality (generality), Relevance, Verifiability, Clarity (equal weight) | **Nov 12** |
+| Paper track | $35k: Best Paper $15k, Best New Resource $10k, Best New Application $10k (entered; 430 teams) | separate competition, Kaggle Writeup, max 3,000 words, judged 0-5 on Novelty, Quality (generality), Relevance, Verifiability, Clarity (equal weight) | **Nov 12** |
 Ties (main, small model and paper): **the earlier submission wins**. Code notebook for the paper is
 optional; a private one is made public after the paper deadline.
 
