@@ -1,0 +1,26 @@
+# Fallback E4B LoRA (o_proj + MLP only), in case vLLM rejects a q-only LoRA on the KV-shared layers.
+# usage: python3 tools/mlx_train_lora.py -c tools/mlx_lora_e4b.yaml   (paths relative to the repo root)
+# (mlx_lm.lora also reads it, but its full-vocabulary loss runs out of memory on a 24 GB Mac)
+model: models/gemma-4-E4B-it-qat-4bit   # local copy, chat template patched by sft_to_mlx.py
+train: true
+data: data/mlx                           # train.jsonl / valid.jsonl from tools/sft_to_mlx.py
+adapter_path: adapters/e4b_lora_omlp
+fine_tune_type: lora
+mask_prompt: true                        # loss on the last assistant turn of each example only
+num_layers: -1                           # all layers (PLAN: q/k/v/o/gate/up/down everywhere)
+lora_parameters:
+  keys: ["self_attn.o_proj",
+         "mlp.gate_proj", "mlp.up_proj", "mlp.down_proj"]
+  rank: 16
+  scale: 1.0                             # = PEFT lora_alpha / r with alpha 16 (mlx default is 20)
+  dropout: 0.0
+batch_size: 1
+iters: 1000                              # ~1 epoch (the full run was best at 1000)
+learning_rate: 1.0e-4
+max_seq_length: 16384                    # all examples fit (data built to 16k); Mac peak 12.3 GB (Oct 30 probe)
+grad_checkpoint: true                     # ignored by mlx_train_lora.py (it recomputes layer by layer)
+steps_per_report: 10
+steps_per_eval: 100
+val_batches: -1
+save_every: 100
+seed: 0

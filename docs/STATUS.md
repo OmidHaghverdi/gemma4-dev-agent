@@ -9,6 +9,9 @@
   second epoch starts to memorise. Best = end of epoch 1. Lower val loss alone does not count
   (MAC_LORA.md): the Kaggle panel24-e4b-lora run decides (base E4B: 5, 2, 3 /24).
 - Next: export best/ to PEFT, refresh the kit, run g4-panel24-e4b-lora on Kaggle (~1 h GPU).
+- Kaggle GPU quota for this week is used up (30 h): the panel24-e4b-lora push waits for the weekly
+  reset. Meanwhile the Mac trains a fallback, `tools/mlx_lora_e4b_omlp.yaml` (o_proj + MLP only,
+  1,000 steps, -> adapters/e4b_lora_omlp), in case vLLM rejects q-only LoRA on the KV-shared layers.
 
 **2026-10-30 morning - Mac probe: E4B LoRA fits at 16k**
 | max length | train peak | val peak | tok/s | examples (train/valid) |
