@@ -86,7 +86,7 @@ In-sample public repos, small panels, one training run.
 - [ ] shared code goes on Kaggle (notebook or the competition forum) and counts as OSI-licensed
       (General Rules 6b)
 - [ ] no Competition Data or task text in the paper or the notebook (rule 4b)
-- [ ] user joins the paper-track competition (website, accept rules)
+- [x] user joins the paper-track competition (done Oct 30)
 - [ ] public notebook: MLX trainer + tests only (loc.py is part of the agent); attach nothing private
 - [ ] figures: memory vs length (3 bars per length), Hit@k, flip-rate chart
 - [ ] numbers frozen Nov 8; draft Nov 9; user review Nov 10; submit Nov 11
