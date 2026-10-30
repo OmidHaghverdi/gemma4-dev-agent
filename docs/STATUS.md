@@ -1,6 +1,16 @@
 # Status
 
 ## Latest
+**2026-10-30 morning - Mac probe: E4B LoRA fits at 16k**
+| max length | train peak | val peak | tok/s | examples (train/valid) |
+|---|---|---|---|---|
+| 8,192 | 9.2-9.6 GB | 7.1-7.5 GB | 267-314 | 604 / 108 |
+| 12,288 | 10.5-10.9 GB | 7.1-7.5 GB | 322-351 | 893 / 152 |
+| 16,384 | 12.0-12.3 GB | 7.1-7.5 GB | 332-349 | 981 / 172 (all) |
+Was 22.7 GB at 8.2k and 42.5-44.8 GB at 16k. Faster too (180 -> ~340 tok/s at 16k). Under the 17.8 GB
+limit with ~5.5 GB margin, so the config now uses `max_seq_length: 16384` (every example trains).
+Next on the Mac: the smoke test, then the overnight run (MAC_LORA.md steps 4-5).
+
 **2026-10-30 ~00:50 UTC - Mac LoRA memory: layer-by-layer backward (CPU-tested, Mac probe pending)**
 - Cause of the remaining ~2.7 GB per 1k tokens: the backward pass as ONE MLX autograd graph. Even with
   every layer checkpointed, MLX kept ~16x each layer's input alive (CPU model with the real E4B widths,

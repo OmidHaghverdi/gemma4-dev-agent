@@ -61,7 +61,8 @@ CPU, real widths, fp32, peak above the weights (GB):
 extra layer now adds only its stored input (11-15 KB per token in fp32; was ~163 KB). 8k breakdown,
 3 layers: forward 1.14, head 2.06, backward 2.41. Projection for the Mac (bf16, 42 layers, weights
 ~6 GB): stored inputs ~0.25 GB per 1k tokens + one layer's work ~1-2 GB: ~10 GB at 8k, ~13 GB at 16k
-(the CPU over-predicted the old Mac slope by ~1.3x). Not measured on Metal yet: the probe below.
+(the CPU over-predicted the old Mac slope by ~1.3x). **Measured on the Mac (Oct 30): train peaks
+9.2-9.6 GB at 8k, 10.5-10.9 GB at 12k, 12.0-12.3 GB at 16k (~340 tok/s); validation 7.1-7.5 GB.**
 
 All data files hold task text: keep them under `data/` (gitignored), never upload them publicly.
 
@@ -98,7 +99,7 @@ All data files hold task text: keep them under `data/` (gitignored), never uploa
    ```
    Each line shows the peak since the previous line; the probe saves no adapter. Pick the largest
    length whose `train loss` lines stay under ~16 GB and set it as `max_seq_length` in the config
-   (default 12288). If 16k is just over, `--attn-block 512` lowers the per-layer part (slower); if a
+   (default now 16384, measured 12.3 GB). If 16k is just over, `--attn-block 512` lowers the per-layer part (slower); if a
    run starts swapping (tok/s collapses), stop it with Ctrl-C. Then a short smoke test:
    `... --iters 20 --steps-per-eval 10 --val-batches 5`.
 5. Full run (~1,200 iterations; several hours, best overnight with the Mac plugged in):
