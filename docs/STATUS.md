@@ -7,6 +7,10 @@
   `dist/submission_b28.zip` = agent/ + variant `31b-b28` (28 tool calls, 5.5 min, 240 s timeout;
   thinking 1024 as current agent/). sha256 cb395a8678053d8a... Waits for 57816215 to finish scoring
   and for the user's yes.
+- Changed next candidate (Mac review, Oct 30 22:00 UTC): **base E4B first** (`dist/submission_e4b.zip`,
+  validated, sha256 fa0bf06869e0b9d1...; 4.5 min, 80 calls). No E4B LB score exists yet; small-model
+  ties go to the earlier submission. b28 is mostly a 5.5-min time-cap test (calls rarely bind:
+  median 15.5-21, 1-6/24 runs over 28) with a ~10.9 h worst case: later, if at all.
 
 **2026-10-30 ~20:15 UTC - LB anchor submitted (user ran it)**
 - **57816215**: public notebook `honghanhhh/gemma-4-baseline-lb-0-24`, unchanged (31B; 8 min cap,
