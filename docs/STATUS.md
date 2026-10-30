@@ -1,6 +1,15 @@
 # Status
 
 ## Latest
+**2026-10-30 evening - first full E4B LoRA run on the Mac (done)**
+- 1,200 iterations (~1.2 epochs over 981 examples, max 16k), r16, all 42 layers, lr 1e-4, ~337 tok/s,
+  train peaks 8-12.4 GB. Validation (50 examples): 0.678 (start) -> 0.582 (100) -> 0.546 (400) ->
+  0.534 (600) -> 0.522 (900) -> **0.515 (1000, kept as best/)** -> 0.532 (1100) -> 0.531 (1200).
+- After ~iter 981 (second pass over the data) train loss drops to ~0.2 and val loss rises: the
+  second epoch starts to memorise. Best = end of epoch 1. Lower val loss alone does not count
+  (MAC_LORA.md): the Kaggle panel24-e4b-lora run decides (base E4B: 5, 2, 3 /24).
+- Next: export best/ to PEFT, refresh the kit, run g4-panel24-e4b-lora on Kaggle (~1 h GPU).
+
 **2026-10-30 morning - Mac probe: E4B LoRA fits at 16k**
 | max length | train peak | val peak | tok/s | examples (train/valid) |
 |---|---|---|---|---|
