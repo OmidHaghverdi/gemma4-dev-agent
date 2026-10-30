@@ -12,7 +12,8 @@ cd "$(dirname "$0")/../.."
 OUT=runs/ablation
 OLD=$(mktemp -d)
 mkdir -p "$OUT"
-while pgrep -f "tools/mlx_train_lora.py" >/dev/null; do sleep 60; done
+# "[m]" keeps the pattern from matching a parent shell whose command line holds this text
+while pgrep -f "tools/[m]lx_train_lora.py" >/dev/null; do sleep 60; done
 git show ff9f312:tools/mlx_train_lora.py > "$OLD/mlx_train_lora.py"
 git show ff9f312:tools/mlx_chunked_attention.py > "$OLD/mlx_chunked_attention.py"
 P="--iters 3 --longest-first --steps-per-eval 1000 --val-batches 1"
