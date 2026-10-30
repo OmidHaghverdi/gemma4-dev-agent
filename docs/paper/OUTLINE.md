@@ -21,11 +21,11 @@ Small agents, small machines: measuring what limits Gemma 4 developer agents, an
 
 ## 2. Setup (~250)
 - Harness (swegemma 0.2.11/adk-submission 0.2.13), tools, budgets, 4xL4 vLLM, 12 h limit.
-- Data: 129 public tasks (4 repos), soundness check (72 sound in a plain notebook), panel24.
+- Data: 129 public tasks (4 repos), soundness check (103 sound with test deps installed; 72 without), panel24.
 - Metric and its noise (-> section 7).
 
 ## 3. Tool-call argument corruption and a parser-safe tool design (~400)
-- (pub) edit_file 60/234 and write_file 20/255 calls rejected when strings hold backticks or `"""`;
+- (pub) edit_file 60/234 (26%) and write_file 20/255 (8%) calls rejected when strings hold backticks or `"""`;
   run_command 0/1135. [cite the discussion threads]
 - Design: single-argument run_command + installed scripts (edit.py reads old/new text from a heredoc
   file); skill scripts installed to /tmp because skill args go through the same multi-arg parser.
@@ -34,12 +34,13 @@ Small agents, small machines: measuring what limits Gemma 4 developer agents, an
 
 ## 4. Deterministic localisation (~400)
 - loc.py: BM25 over files with stemming, path words, URL stripping, identifier splitting.
-- Hit@1/3/5/10 on 129 tasks: v1 48.8/62.0/70.5/79.8 -> v2 55.8/74.4/82.2/86.8 (tools/bench_loc.py).
+- Hit@1/3/5/10 on 129 tasks: v1 48.8/62.0/70.5/79.8 -> v2 55.8/74.4/82.2/86.8 -> v3 56.6/76.0/82.9/88.4
+  (tools/bench_loc.py). In-sample repos: say so, or add a hold-out by repo.
 - (pub) baseline: first identifier grep right 30%; grep+BM25 top-5 61%.
 - Finding: once localised, the agent opened the gold file within ~15 s in 26 of 31 no-patch runs:
   the bottleneck moves from finding to committing (-> budget section).
-- Small-model failure: E4B passed queries as arguments, sandbox stdin empty, 28/44 loc calls failed
-  -> argument mode; 0 failures after (panel24 v1 vs v2).
+- Small-model failure: E4B passed queries as arguments, sandbox stdin empty -> argument mode; 0
+  failures after (panel24 v1 vs v2). TODO: STATUS has both 28/44 and 16/28 failed: re-derive or drop.
 
 ## 5. Budget and commit behaviour (~350)
 - Time-cap projection table (STATUS): 46% of runs hit the 4.5 min cap; scorer overhead ~57 s/task.
@@ -56,7 +57,7 @@ Small agents, small machines: measuring what limits Gemma 4 developer agents, an
      backward in token chunks, KV gradients routed to the producing layer (42-45 -> 12.3 GB at 16k).
 - Table: Mac peaks 8k/12k/16k = 9.6/10.9/12.3 GB; 340 tok/s (was 180).
 - Verification: test_loss2 (4e-6 vs mlx-lm), test_attn (1e-5 vs fused at 4k).
-- Training run: 981 examples, val 0.678 -> 0.515, second epoch overfits; o_proj+MLP fallback ties.
+- Training run: 981 examples, val 0.678 -> 0.515, second epoch overfits; o_proj+MLP fallback: TODO (training).
 - Generality: applies to any MLX model with KV sharing / sliding windows (Gemma 3n, Gemma 4).
 - TODO: Kaggle panel24 result with the adapter (GPU reset), and the vLLM q-only LoRA question.
 
@@ -76,6 +77,6 @@ In-sample public repos, small panels, one training run.
 
 ## Asset checklist
 - [ ] user joins the paper-track competition (website, accept rules)
-- [ ] public notebook: MLX trainer + tests + loc benchmark (no agent)
+- [ ] public notebook: MLX trainer + tests only (loc.py is part of the agent); attach nothing private
 - [ ] figures: memory vs length (3 bars per length), Hit@k, flip-rate chart
 - [ ] numbers frozen Nov 8; draft Nov 9; user review Nov 10; submit Nov 11

@@ -31,8 +31,8 @@ optional; a private one is made public after the paper deadline.
 ## Paper (due Nov 12; submit by Nov 11, earlier wins ties)
 Working title: "A developer agent trained and tuned on a laptop: what actually limits small Gemma 4
 agents." Sections, each with numbers we already have or will have by Nov 8:
-- Tool-call parser corruption: edit_file/write_file arguments corrupted in ~25% of public-trace
-  calls vs 0/1135 for single-argument run_command; the install-then-heredoc tool design.
+- Tool-call parser corruption: edit_file 60/234 (26%) and write_file 20/255 (8%) calls rejected in
+  public traces vs 0/1135 for single-argument run_command; the install-then-heredoc tool design.
 - Deterministic localisation (loc.py, BM25 + stemming + path words): Hit@5 70.5 -> 82.2% on 129 tasks.
 - Memory-bounded LoRA training of Gemma 4 E4B on a 24 GB laptop: three costs found and removed
   (full-vocabulary logits; fused attention gradient; one autograd graph over KV-shared layers),
@@ -40,9 +40,10 @@ agents." Sections, each with numbers we already have or will have by Nov 8:
 - 31B -> E4B distillation result on Kaggle (panel24 with/without the adapter; fallback without
   q/k/v on KV-shared layers if vLLM rejects it).
 - Evaluation noise: how many repeats a claimed gain needs (flip rate, identical files 0.12-0.22).
-Verifiability: tables, exact configs, the test scripts. Code: publish only the general parts (the
-MLX trainer and its tests, the loc benchmark) in a public notebook, not the agent itself, which
-stays private until Dec 2 (competitors could copy it).
+Verifiability: tables, exact configs, the test scripts. Code: publish only the MLX trainer and its
+tests (loc.py is part of the agent). Attach no private notebook or dataset to the paper: they turn
+public after Nov 12, 20 days before the main deadline. No competition task text in the paper.
+A saved Writeup is not judged: it must be submitted on the site.
 Plan: outline Nov 2, numbers frozen Nov 8, full draft Nov 9, user review Nov 10, submit Nov 11.
 
 ## Small model (the $10k)
@@ -50,16 +51,19 @@ E4B's strengths are speed (~2 min/task) and the trainable adapter. Levers, in or
 1. **Use the spare time.** E4B leaves most of the cap unused. Add a test-and-retry loop: after a
    patch, run the tests the toolkit finds; on failure, revert and try once more with the failure
    output. Same budget rules, no parallel calls needed.
-2. **The adapter** (trained; Kaggle check waits for the GPU reset). Keep it only if panel24 shows
-   a clear gain over base E4B (5, 2, 3 /24).
-3. **More distillation data**: a 31B run over all 72 sound public tasks (more resolved traces),
+2. **The adapter** (trained; Kaggle check waits for the GPU reset). 5, 2, 3 /24 came from three
+   different E4B versions, not repeats: the current base is 3/24 (v3). Run the adapter and a base
+   rerun together, and keep it only at +3 tasks or more (smaller is noise).
+3. **More distillation data**: `kaggle/data79` (31B on the 79 sound tasks outside panel24, ~5.3 h GPU),
    then LoRA v2 on the Mac (overnight, free).
 4. Submit E4B to the leaderboard early and often (ties go to the earlier submission).
 
 ## Main track
 1. Anchor score (57816215) decides the base: theirs (if ~0.2+) or ours.
 2. One change per daily submission: tool-call budget (28 calls / 8 min vs ours 50 / 4.5),
-   their prompt vs ours, plus loc.py on their agent.
+   their prompt vs ours, plus loc.py on their agent. Check on b28 (28 calls, 5.5 min): on our panels
+   calls rarely bind (median 15.5-21; 1-6 of 24 runs over 28; up to 3 solved runs used more), so it
+   is mostly a time-cap test, and its ~10.9 h worst case breaks the 10.5 h rule (12 h = no score).
 3. Last week: resubmit the best 2-3 to average the noise, then pick.
 
 ## Calendar
@@ -77,5 +81,5 @@ Budget: ~1 LB submission/day (one scoring at a time, 14-33 h queue), GPU ~15 rea
 (practice runs only; the scorer's compute is free), the Mac for all training.
 
 ## Decisions for the user
-- Paper: go? (recommended) And how much of the agent to describe before Dec 2.
-- Use most daily slots from now on (recommended; we have used 2 of ~35).
+- Paper: go (Oct 30; joined the paper track). Still open: how much of the agent to describe before Dec 2.
+- Use most daily slots from now on: yes (Oct 30), each one still needs the user's OK.
