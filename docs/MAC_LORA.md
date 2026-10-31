@@ -64,6 +64,18 @@ extra layer now adds only its stored input (11-15 KB per token in fp32; was ~163
 (the CPU over-predicted the old Mac slope by ~1.3x). **Measured on the Mac (Oct 30): train peaks
 9.2-9.6 GB at 8k, 10.5-10.9 GB at 12k, 12.0-12.3 GB at 16k (~340 tok/s); validation 7.1-7.5 GB.**
 
+Ablation on the Mac (Oct 31, `tools/mlx_tests/mac_ablation.sh`):
+| trainer (Mac, E4B 4-bit, LoRA r16 all 42 layers) | 4k | 8k | 12k | 16k |
+|---|---|---|---|---|
+| mlx_lm.lora (full-vocabulary loss) | OOM | OOM | | |
+| + vocab-chunked loss (fused attention, one graph) | 18.3 | | | 138-149 (swap) |
+| + blockwise attention (one graph) | 13.8 | 22.7 (swap) | | 42.5-44.8 (swap) |
+| + layer-by-layer chunked backward (now) | **8.4** | **9.6** | **10.9** | **12.3** |
+GB, peak over 3 training steps on the longest examples <= length (validation alone ~7.1 GB, i.e.
+mostly the model). Same first-step loss at 4k (0.5420 / 0.5411 / 0.5410): same math. Oct 31 runs:
+tools/mlx_tests/mac_ablation.sh -> runs/ablation (Mac). No example is <= 2k tokens, so 2k gave nothing.
+
+
 All data files hold task text: keep them under `data/` (gitignored), never upload them publicly.
 
 ## Steps (on the Mac, from the repo root)

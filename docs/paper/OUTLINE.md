@@ -57,10 +57,19 @@ Small agents, small machines: measuring what limits Gemma 4 developer agents, an
   2. fused attention gradient (L x L) -> blockwise, sliding-window aware (138-149 GB -> 42-45 GB at 16k);
   3. one autograd graph over KV-shared layers keeps ~16x each layer's input -> manual layer-by-layer
      backward in token chunks, KV gradients routed to the producing layer (42-45 -> 12.3 GB at 16k).
-- Table: Mac peaks 8k/12k/16k = 9.6/10.9/12.3 GB; 340 tok/s (was 180).
+- Table (Mac, measured; 340 tok/s now vs ~100-180 before):
+| trainer (Mac, E4B 4-bit, LoRA r16 all 42 layers) | 4k | 8k | 12k | 16k |
+|---|---|---|---|---|
+| mlx_lm.lora (full-vocabulary loss) | OOM | OOM | | |
+| + vocab-chunked loss (fused attention, one graph) | 18.3 | | | 138-149 (swap) |
+| + blockwise attention (one graph) | 13.8 | 22.7 (swap) | | 42.5-44.8 (swap) |
+| + layer-by-layer chunked backward (now) | **8.4** | **9.6** | **10.9** | **12.3** |
+GB, peak over 3 training steps on the longest examples <= length (validation alone ~7.1 GB, i.e.
+mostly the model). Same first-step loss at 4k (0.5420 / 0.5411 / 0.5410): same math. Oct 31 runs:
+tools/mlx_tests/mac_ablation.sh -> runs/ablation (Mac). No example is <= 2k tokens, so 2k gave nothing.
 - Verification: test_loss2 (4e-6 vs mlx-lm), test_attn (1e-5 vs fused at 4k).
-- Training run: 981 examples, val 0.678 -> 0.515, second epoch overfits. Fallback (o_proj+MLP) still training: best so far
-  0.5236 at iter 800, so no comparison claim until it finishes.
+- Training run: 981 examples, val 0.678 -> 0.515, second epoch overfits. Fallback (o_proj+MLP, 1,000 steps): best
+  0.5122 vs 0.5152 with q/k/v: tied within noise.
 - Generality: applies to any MLX model with KV sharing / sliding windows (Gemma 3n, Gemma 4).
 - TODO: Kaggle panel24 result with the adapter (GPU reset), and the vLLM q-only LoRA question.
 

@@ -1,6 +1,14 @@
 # Status
 
 ## Latest
+**2026-10-31 morning - overnight Mac results**
+- Fallback LoRA (o_proj + MLP only, 1,000 steps): best val **0.5122** vs 0.5152 with q/k/v: tied.
+  Exported to PEFT: adapters/e4b_lora_omlp_peft/e4b_lora (168 pairs, 116.6 MB; Mac only, not in the kit).
+- Memory ablation at 4k (peak, GB): vocab fix only 18.3 -> + blockwise attention 13.8 -> + layer-by-layer
+  8.4; same first-step loss. Current 8k/12k/16k: 9.6/10.9/12.3. Table in MAC_LORA.md and paper OUTLINE s6.
+  2k probes empty (no example <= 2k tokens); mlx_lm.lora at 2k truncated and logged nan: not a baseline.
+- Anchor 57816215 still PENDING at 05:19 UTC.
+
 **2026-10-30 ~21:40 UTC - plan agreed: paper track + daily submissions (docs/STRATEGY.md)**
 - User said go for both. Paper outline: docs/paper/OUTLINE.md (submit Nov 11).
 - Next LB candidate built and validated (adk-submission 0.2.13, in the cloud with the wheelhouse):
