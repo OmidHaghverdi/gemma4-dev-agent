@@ -48,15 +48,24 @@ VARIANTS = {
     # 8 min, 240 s timeout). 8 min x 120 tasks could pass 12 h if the call cap does not bind for
     # our agent, so 5.5 min (worst case ~10.9 h scorer-calibrated, STATUS "Time-cap projection").
     "31b-b28": {"max_tool_calls": 28, "max_time_minutes": 5.5, "timeout_seconds": 240},
+    # Oct 31 field check: the best verified public config (Idris v24, LB 0.24, third_party/idris_v24)
+    # credits Gemma's recommended sampling (temperature 1.0 + top_k 64) for 0.18 -> 0.24 and uses
+    # thinking 4096 / output 8192 with 28 calls / 8 min.
+    # v24 on E4B: the small-model candidate with the strongest public 31B recipe.
+    "v24-e4b": {"base": "third_party/idris_v24", "model": "gemma-4-e4b-it-qat-w4a16-ct"},
+    # Our E4B agent with v24's sampling (E4B is fast, so the bigger thinking/output budget costs little).
 }
+
+VARIANTS["e4b-s"] = {**VARIANTS["e4b"], "sampling": {"top_k": 64, "max_output_tokens": 8192},
+                     "thinking_budget": 4096}
 
 
 def main():
     name, out = sys.argv[1], sys.argv[2]
     over = VARIANTS[name]
     shutil.rmtree(out, ignore_errors=True)
-    shutil.copytree(os.path.join(ROOT, "agent"), out,
-                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store"))
+    shutil.copytree(os.path.join(ROOT, over.get("base", "agent")), out,
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store", "SOURCE.md"))
     if "model" in over:
         p = os.path.join(out, "agent.yaml")
         s = open(p).read()
@@ -68,6 +77,15 @@ def main():
         s = open(p).read()
         s, n = re.subn(r"(?m)^(\s+thinking_budget:) .*$", rf"\g<1> {over['thinking_budget']}", s)
         assert n == 1, "sampling.yaml must have exactly one thinking_budget"
+        open(p, "w").write(s)
+    for key, val in over.get("sampling", {}).items():
+        p = os.path.join(out, "configs", "sampling.yaml")
+        s = open(p).read()
+        s, n = re.subn(rf"(?m)^{key}: .*$", f"{key}: {val}", s)
+        assert n <= 1, f"sampling.yaml has {key} twice"
+        if n == 0:
+            s = re.sub(r"(?m)^(top_p: .*)$", rf"\g<1>\n{key}: {val}", s, count=1)
+            assert f"{key}: {val}" in s, f"could not add {key}"
         open(p, "w").write(s)
     if "prompt" in over:
         p = os.path.join(out, "prompts", "system.md")

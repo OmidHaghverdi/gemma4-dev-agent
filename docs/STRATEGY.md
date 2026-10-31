@@ -1,5 +1,29 @@
 # Strategy to the end (written 2026-10-30, 33 days left)
 
+## CURRENT PLAN (single source of truth; updated 2026-10-31 06:00 UTC)
+Built on the Oct 31 field check below. Re-checked against new public work every 3 days (scheduled).
+
+**Leaderboard queue** (1 slot/day, one scoring at a time; each needs the user's yes unless marked approved)
+| # | zip in dist/ | what it tests | status |
+|---|---|---|---|
+| 1 | submission_idris_v24.zip | best verified public 31B config (0.24), unchanged | APPROVED, auto-submits when anchor 57816215 scores |
+| 2 | submission_v24-e4b.zip | small-model entry: v24 recipe on E4B; early entry wins small-model ties | built, validated |
+| 3 | submission_e4b-s.zip | our E4B agent + v24 sampling (top_k 64, thinking 4096, output 8192) | built, validated |
+| 4 | v24 + one of our tools (loc.py, or parser-safe edit) | does our tooling add to the best config | build after #1 scores |
+| 5 | E4B + adapter (best of #2/#3 settings) | the distillation bet | only if panel24 shows >= +3 tasks |
+Decision rules: a single run is a draw (same zip: 0.13 vs 0.17). Act on gaps of >= 3 tasks (0.05);
+smaller gaps need a repeat. Final week: resubmit the top 2-3 per track; choose finals by repeats, not peaks.
+
+**GPU** (policy below): running now: e4b-lora + base e4b (fair pair, ~2 h real). Next only if the
+adapter gains: LoRA v2 data with v24-style 31B settings. Nothing else.
+
+**Mac**: overnight training only when there is new data (LoRA v2); otherwise free.
+
+**Paper** (submit Nov 11): s6 drafted (laptop LoRA, the novel part, pitch "Best New Resource"); next
+s3 tool-call corruption + design, s4 localisation, then intro/abstract; noise = one cited paragraph.
+Publish only the MLX trainer + tests; credit Idris v24, Gluzdov's runs and the noise notebooks.
+
+
 ## Field check (Oct 31; public notebooks read as text, nothing run)
 - **Best verified public config = Idris v24 (LB 0.24, 3rd on Oct 26), Apache-2.0**, published byte-for-byte
   (dataset muhammedidris28/gemma4-agent-runs; replica dheerajkr1a1a/gemma-4-idris-v24-e07-replica-byte-verified):
