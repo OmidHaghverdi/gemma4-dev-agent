@@ -31,6 +31,17 @@
    variants; the E4B variant too (E4B is fast, so the bigger budgets cost little time).
 3. Paper: shrink the noise section to a cited paragraph; spend the words on sections 3 and 6.
 
+## GPU quota policy (Oct 31)
+Weekly quota 30 h; a 4xL4 run counts about double (~15 real hours/week). Rule: **settings are tested on
+the leaderboard** (the scorer's compute is free; one slot a day), the GPU only for what the leaderboard
+cannot tell us:
+1. adapter feasibility and adapter-vs-base on identical settings (panel24, ~1 h real each);
+2. training data generation for LoRA v2, only once an adapter has shown a gain, and then with the best
+   31B settings (v24-style), not our old ones; kaggle/data79 (~5.3 h) is deferred until then;
+3. trace debugging when a leaderboard result needs explaining.
+No GPU sweeps of sampling/budget settings. Every GPU run is listed in STATUS with its purpose and
+real hours. Oct 31: e4b-lora + base e4b (old settings, kept as a fair pair), ~2 h real.
+
 ## The rules that decide it (read from the competition pages, Oct 30)
 | prize | amount | how it is won | deadline |
 |---|---|---|---|
