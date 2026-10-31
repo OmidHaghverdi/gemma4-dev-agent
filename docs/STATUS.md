@@ -1,6 +1,12 @@
 # Status
 
 ## Latest
+**2026-10-31 ~06:00 UTC - next LB submission approved: Idris v24 unchanged**
+- User chose (a): submit MUHAMMED IDRIS's v24 bundle (LB 0.24, apache-2.0, dataset
+  muhammedidris28/gemma4-agent-runs agents/v24, 4 files) as published. Built `dist/submission_idris_v24.zip`
+  (2,404 bytes, sha256 12fa9f12bce50cca...; file hashes agent 6ad913b0, sampling 63005688, eval 916cf6cb,
+  prompt 7163e664), official validator OK. Goes in automatically when anchor 57816215 finishes scoring.
+
 **2026-10-31 ~05:40 UTC - GPU quota reset; E4B adapter test launched (user approved)**
 - `g4-panel24-e4b-lora` v1 (agent_e4b_lora = E4B + LoRA q/k/v/o/MLP, best val 0.515) RUNNING, and
   `g4-panel24-e4b` v4 (base E4B, same-day baseline and first identical repeat) QUEUED. ~1 h each.
