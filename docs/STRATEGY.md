@@ -10,7 +10,7 @@ Built on the Oct 31 field check below. Re-checked against new public work every 
 | 2 | submission_v24-e4b.zip | small-model entry: v24 recipe on E4B; early entry wins small-model ties | built, validated |
 | 3 | submission_e4b-s.zip | our E4B agent + v24 sampling (top_k 64, thinking 4096, output 8192) | built, validated |
 | 4 | v24 + one of our tools (loc.py, or parser-safe edit) | does our tooling add to the best config | build after #1 scores |
-| 5 | E4B + adapter (best of #2/#3 settings) | the distillation bet | only if panel24 shows >= +3 tasks |
+| 5 | E4B + adapter | the distillation bet | ON HOLD: LoRA v1 scored 0/24 vs base 4/24 (Oct 31); fix on the Mac first |
 Decision rules: a single run is a draw (same zip: 0.13 vs 0.17). Act on gaps of >= 3 tasks (0.05);
 smaller gaps need a repeat. Final week: resubmit the top 2-3 per track; choose finals by repeats, not peaks.
 

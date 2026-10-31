@@ -1,6 +1,21 @@
 # Status
 
 ## Latest
+**2026-10-31 09:10 UTC - E4B adapter test: adapter breaks the agent**
+| run (panel24, same day, same settings) | resolved | no patch | cap timeouts | median first edit |
+|---|---|---|---|---|
+| base E4B (g4-panel24-e4b v4) | **4/24** | 5 | 0 | 49 s |
+| E4B + LoRA v1 (g4-panel24-e4b-lora v1) | **0/24** | 23 | 13 | 156 s |
+- vLLM loaded the adapter (behaviour changed, no load error), so the q-only-LoRA risk did not bite.
+- But tool use degrades: run_skill_script without skill_name (the training data has it), repeated
+  identical greps, budget exhaustion (80 calls), then from task 13 on zero completion tokens for the
+  whole 4.5 min (degenerate generation). Do not submit it.
+- Base E4B 4/24 here vs 3/24 (v3): consistent. Adapter path: diagnose on the Mac for free
+  (MAC_LORA step 6, skipped so far: generate one step with the adapter and check the tool-call format;
+  suspects: chat-template/tool-format mismatch between MLX training and vLLM serving, the
+  MLX-QAT vs w4a16 weights, or the PEFT export scale). No more GPU on adapters until that passes.
+- GPU used: ~2 h real. Anchor 57816215 still PENDING (submitted 12.9 h ago).
+
 **2026-10-31 ~06:00 UTC - next LB submission approved: Idris v24 unchanged**
 - User chose (a): submit MUHAMMED IDRIS's v24 bundle (LB 0.24, apache-2.0, dataset
   muhammedidris28/gemma4-agent-runs agents/v24, 4 files) as published. Built `dist/submission_idris_v24.zip`
