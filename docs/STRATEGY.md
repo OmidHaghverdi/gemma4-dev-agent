@@ -1,5 +1,32 @@
 # Strategy to the end (written 2026-10-30, 33 days left)
 
+## Field check (Oct 31; public notebooks read as text, nothing run)
+- **Best verified public config = Idris v24 (LB 0.24, 3rd on Oct 26), Apache-2.0**, published byte-for-byte
+  (dataset muhammedidris28/gemma4-agent-runs; replica dheerajkr1a1a/gemma-4-idris-v24-e07-replica-byte-verified):
+  31B, 6 tools (run_command, read_file, edit_file, write_file, get_status, submit_patch; no graph tools),
+  28 calls / 8 min / 240 s / 80 turns, temperature 1.0, top_p 0.95, **top_k 64**, max_output 8192,
+  **thinking 4096**, 3.2 KB "operational discipline" prompt (one grep, reads <= 120 lines, edit by call 12,
+  one check, always submit). His ledger: v19 0.18 -> v24 0.24 from the sampling change alone
+  (temperature 0.2 -> 1.0 + top_k 64). Ours: no top_k, thinking 1024, output 4096, 4.5 min.
+- **Budgets matter more than we assumed**: public notes report a 0.22 agent dropping to 0.13 when its
+  limits were lowered. Our 4.5 min cap is the prime suspect for our 0.13.
+- **Noise is real but smaller than a coin flip**: the same zip scored 0.13 and 0.17 (victorzhong0110,
+  "Same Bytes, Two Scores"); the "LB 0.24" notebook we used as anchor scored 0.18 on its author's own row.
+  sd ~1.5-3 tasks per run (harshitsama noise check). Expect our anchor at ~0.18-0.22, not 0.24.
+- Small model: Budget-Aware V10 on E4B is published but unscored; E2B/E4B LoRA notebooks exist
+  (boristown, banwait13), none reports a solve-rate gain. An E4B failure taxonomy (387 episodes) exists.
+- Paper novelty: LB-noise analyses are already public (several) -> cite, do not claim. No public
+  MLX/laptop LoRA training work found -> our section 6 stays the core ("Best New Resource").
+  Public data to cite: Gluzdov's 692 local runs (28% end with no patch; context overflow 75, all empty).
+
+**Plan changes from this check**
+1. Main track: next 31B submission = Idris v24 byte-identical (best verified public config, licensed).
+   Then improve on it one change at a time (our loc.py, our parser-safe edit tool, a 5.5-6.5 min cap
+   if 8 min proves risky for our tools), instead of tuning our own 0.13 agent.
+2. Our agents get Gemma's recommended sampling (top_k 64) and thinking 4096 / output 8192 in the next
+   variants; the E4B variant too (E4B is fast, so the bigger budgets cost little time).
+3. Paper: shrink the noise section to a cited paragraph; spend the words on sections 3 and 6.
+
 ## The rules that decide it (read from the competition pages, Oct 30)
 | prize | amount | how it is won | deadline |
 |---|---|---|---|
