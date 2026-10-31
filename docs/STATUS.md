@@ -1,6 +1,12 @@
 # Status
 
 ## Latest
+**2026-10-31 ~05:40 UTC - GPU quota reset; E4B adapter test launched (user approved)**
+- `g4-panel24-e4b-lora` v1 (agent_e4b_lora = E4B + LoRA q/k/v/o/MLP, best val 0.515) RUNNING, and
+  `g4-panel24-e4b` v4 (base E4B, same-day baseline and first identical repeat) QUEUED. ~1 h each.
+- Keep the adapter only at +3 tasks or more over the base. If vLLM rejects the adapter (q-only LoRA on
+  KV-shared layers), use the fallback (o_proj + MLP, adapters/e4b_lora_omlp_peft on the Mac).
+
 **2026-10-31 morning - overnight Mac results**
 - Fallback LoRA (o_proj + MLP only, 1,000 steps): best val **0.5122** vs 0.5152 with q/k/v: tied.
   Exported to PEFT: adapters/e4b_lora_omlp_peft/e4b_lora (168 pairs, 116.6 MB; Mac only, not in the kit).
