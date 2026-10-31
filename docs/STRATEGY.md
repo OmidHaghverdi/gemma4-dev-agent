@@ -19,6 +19,10 @@
   MLX/laptop LoRA training work found -> our section 6 stays the core ("Best New Resource").
   Public data to cite: Gluzdov's 692 local runs (28% end with no patch; context overflow 75, all empty).
 
+- Licence verified on the source dataset itself: apache-2.0. The same author is a strong paper-track
+  competitor: "Git History as a Gym: Verified Practice Tasks for a 4-bit Gemma 4 Coding Agent"
+  (practice tasks mined from git history, 18 practice runs, LoRA training logs published).
+
 **Plan changes from this check**
 1. Main track: next 31B submission = Idris v24 byte-identical (best verified public config, licensed).
    Then improve on it one change at a time (our loc.py, our parser-safe edit tool, a 5.5-6.5 min cap
