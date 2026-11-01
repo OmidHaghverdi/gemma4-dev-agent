@@ -1,6 +1,14 @@
 # Status
 
 ## Latest
+**2026-11-01 09:41 UTC - anchor scored; Idris v24 submitted**
+- Anchor 57816215 (public "LB 0.24" notebook, unchanged): **0.17** (its author's own row: 0.18).
+  Ours v3 0.13. So a ~2-task gap, within noise of one draw each (same zip has scored 0.13 and 0.17).
+- **57867643**: Idris v24 unchanged (dist/submission_idris_v24.zip, sha256 12fa9f12...), user-approved Oct 31.
+  The Oct 31 auto-submit did not fire (session restart). Note: the upload file must be named
+  exactly `submission.zip` (400 FAILED_PRECONDITION otherwise): copy dist/*.zip to <dir>/submission.zip.
+- Running on the Mac: adapter_smoke --summary (30 held-out steps: base vs LoRA v1 vs o+MLP fallback).
+
 **2026-10-31 09:10 UTC - E4B adapter test: adapter breaks the agent**
 | run (panel24, same day, same settings) | resolved | no patch | cap timeouts | median first edit |
 |---|---|---|---|---|
