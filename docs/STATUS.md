@@ -1,6 +1,16 @@
 # Status
 
 ## Latest
+**2026-11-01 ~19:40 UTC - adapter diagnosis on the Mac (adapter_smoke --summary, 30 held-out steps)**
+| model | ref tool_call -> tool_call | empty outputs |
+|---|---|---|
+| base E4B | 17/26 (9 -> text, mostly long thinking cut at 300 tokens) | 0/30 |
+| LoRA v1 (q/k/v/o + MLP) | 21/26 | 4/30 |
+| fallback (o + MLP) | 22/26 | 5/30 |
+The adapters learned the step format but go silent ~15% of the time; in the harness one empty reply
+stalls the task (Kaggle: 0/24, zero tokens from task 13 on). Both adapters do it -> data/training,
+not the PEFT export. Next: tools/mlx_tests/target_check.py on the Mac (empty-rendering targets?).
+
 **2026-11-01 09:41 UTC - anchor scored; Idris v24 submitted**
 - Anchor 57816215 (public "LB 0.24" notebook, unchanged): **0.17** (its author's own row: 0.18).
   Ours v3 0.13. So a ~2-task gap, within noise of one draw each (same zip has scored 0.13 and 0.17).
