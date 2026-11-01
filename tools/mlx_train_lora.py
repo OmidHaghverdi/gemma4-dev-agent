@@ -300,14 +300,26 @@ def target_loss_and_grad(model, tokens, start, chunk, grad=True, layerwise=True,
     return total / n, n, grads
 
 
-def load_split(path, tokenizer, max_len):
+def load_split(path, tokenizer, max_len, tool_steps_only=True, min_target=9):
+    """Examples as (tokens, offset). tool_steps_only keeps only targets that make a tool call: in the
+    harness a reply without one ends the task, and after submit_patch nothing more is read. Final
+    summaries with empty content render as a bare end-of-turn token (the template drops their
+    reasoning), and LoRA v1 learned from them to answer with nothing (Nov 1: 4-5 of 30 held-out
+    steps empty vs 0 for base; Kaggle panel24 0/24). Targets under min_target tokens are dropped too.
+    Returns (examples, skipped as {reason: count})."""
     rows = [json.loads(l) for l in open(path)] if os.path.exists(path) else []
     ds = ChatDataset(rows, tokenizer, mask_prompt=True)
-    out, skipped = [], 0
+    out, skipped = [], {"too long": 0, "no tool call": 0, "short target": 0}
     for i in range(len(rows)):
+        if tool_steps_only and not rows[i]["messages"][-1].get("tool_calls"):
+            skipped["no tool call"] += 1
+            continue
         tokens, offset = ds.process(rows[i])
-        if len(tokens) > max_len or offset >= len(tokens):
-            skipped += 1
+        if len(tokens) > max_len:
+            skipped["too long"] += 1
+            continue
+        if len(tokens) - offset < min_target:
+            skipped["short target"] += 1
             continue
         out.append((tokens, offset))
     return out, skipped
@@ -359,9 +371,10 @@ def main():
               f"sliding window {text_model(model).args.sliding_window}", flush=True)
 
     max_len = cfg["max_seq_length"]
-    train, skip_t = load_split(os.path.join(cfg["data"], "train.jsonl"), tokenizer, max_len)
-    valid, skip_v = load_split(os.path.join(cfg["data"], "valid.jsonl"), tokenizer, max_len)
-    print(f"train {len(train)} (skipped {skip_t} > {max_len} tokens), valid {len(valid)} (skipped {skip_v})",
+    only = cfg.get("tool_steps_only", True)
+    train, skip_t = load_split(os.path.join(cfg["data"], "train.jsonl"), tokenizer, max_len, only)
+    valid, skip_v = load_split(os.path.join(cfg["data"], "valid.jsonl"), tokenizer, max_len, only)
+    print(f"train {len(train)} (skipped {skip_t}, max {max_len} tokens), valid {len(valid)} (skipped {skip_v})",
           flush=True)
     if not train:
         raise SystemExit(f"no training example fits {max_len} tokens; raise --max-seq-length")

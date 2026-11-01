@@ -1,6 +1,15 @@
 # Status
 
 ## Latest
+**2026-11-01 ~20:00 UTC - cause of the silent adapter found; LoRA v2 config**
+- target_check on the Mac: 7/981 train (4/172 valid) targets render as a bare `<turn|>` (final
+  summaries with empty content; the template drops their reasoning) -> the adapter learned to stop
+  at once. Also 74 train examples are final text replies, which in the harness can only end a task.
+- Fix: `tool_steps_only: true` (default) + targets < 9 tokens dropped in load_split; new run writes
+  adapters/e4b_lora_v2 (900 iters ~ 1 epoch over ~907 tool-call steps). Tested on CPU (skips counted,
+  test_loss2 still 4.6e-6). Plan: train overnight on the Mac, then adapter_smoke --summary (target:
+  0 empty, tool calls >= base), and only then one panel24 GPU run.
+
 **2026-11-01 ~19:40 UTC - adapter diagnosis on the Mac (adapter_smoke --summary, 30 held-out steps)**
 | model | ref tool_call -> tool_call | empty outputs |
 |---|---|---|

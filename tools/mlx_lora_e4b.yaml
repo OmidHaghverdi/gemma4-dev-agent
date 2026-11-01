@@ -4,9 +4,10 @@
 model: models/gemma-4-E4B-it-qat-4bit   # local copy, chat template patched by sft_to_mlx.py
 train: true
 data: data/mlx                           # train.jsonl / valid.jsonl from tools/sft_to_mlx.py
-adapter_path: adapters/e4b_lora
+adapter_path: adapters/e4b_lora_v2               # v1 (adapters/e4b_lora) went silent on ~15% of steps
 fine_tune_type: lora
 mask_prompt: true                        # loss on the last assistant turn of each example only
+tool_steps_only: true                    # train only steps that make a tool call (see load_split)
 num_layers: -1                           # all layers (PLAN: q/k/v/o/gate/up/down everywhere)
 lora_parameters:
   keys: ["self_attn.q_proj", "self_attn.k_proj", "self_attn.v_proj", "self_attn.o_proj",
@@ -15,7 +16,7 @@ lora_parameters:
   scale: 1.0                             # = PEFT lora_alpha / r with alpha 16 (mlx default is 20)
   dropout: 0.0
 batch_size: 1
-iters: 1200                              # ~2 epochs over ~600 train examples
+iters: 900                               # ~1 epoch over ~900 tool-call steps (v1: best at 1 epoch)
 learning_rate: 1.0e-4
 max_seq_length: 16384                    # all examples fit (data built to 16k); Mac peak 12.3 GB (Oct 30 probe)
 grad_checkpoint: true                     # ignored by mlx_train_lora.py (it recomputes layer by layer)
