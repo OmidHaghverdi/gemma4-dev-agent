@@ -1,5 +1,41 @@
 # Draft (sections in progress; target 3,000 words total)
 
+## 3. Tool-call argument corruption, and a tool design that avoids it
+
+Gemma 4 emits tool calls in its own syntax (`<|tool_call>call:NAME{key:<|"|>value<|"|>,...}<tool_call|>`),
+which the serving stack parses into JSON arguments. Public traces from the competition harness show
+this step failing on exactly the tools an agent needs most: 60 of 234 `edit_file` calls (26%) and 20
+of 255 `write_file` calls (8%) were rejected as missing mandatory parameters, typically when the
+arguments contained backticks or triple quotes, i.e. Python source. The single-argument `run_command`
+failed 0 of 1,135 times [cite the discussion threads]. A rejected edit costs a turn and often starts a
+loop of near-identical retries.
+
+**Design.** We remove `edit_file` and `write_file` and route every change through `run_command` with
+a quoted heredoc, so code never sits inside a structured argument:
+
+    python3 /tmp/t/edit.py path/to/file.py <<'EOF'
+    <<<<<<< SEARCH
+    exact old lines
+    =======
+    new lines
+    >>>>>>> REPLACE
+    EOF
+
+`edit.py` applies the block, refuses ambiguous or missing matches (showing the closest lines), and
+restores a Python file that no longer compiles. The helpers (`edit.py`, the localiser `loc.py`, a test
+finder `tests.py`) ship as a skill whose only job is to copy them to `/tmp/t/` on the first call: a
+skill script's own arguments pass through the same multi-argument parser, so the helpers are installed
+once and then called through the one channel that does not fail.
+
+**Effect.** Over three versions of our 31B agent on a fixed 24-task practice panel, assistant messages
+containing raw, unparsed tool-call text fell from 16 to 2 to 0. TODO: count rejected calls in our runs
+(expect 0 edit rejections by construction).
+
+**The same failure, from training.** The adapter of section 6 reproduces this failure from the other
+side: trained on correct calls and served through a different stack, it wrote calls in a malformed
+syntax (`call:NAME(key=...)`) in 15 messages of one 24-task run, which the parser cannot read. Keeping
+the argument surface small and string-only makes an agent more robust to both.
+
 ## 6. Training a Gemma 4 E4B LoRA on a 24 GB laptop
 
 The small-model bonus asks for an agent built on Gemma 4 E2B or E4B, and LoRA adapters are allowed.
