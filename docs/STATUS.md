@@ -1,6 +1,10 @@
 # Status
 
 ## Latest
+**2026-11-02 20:35 UTC - first small-model entry submitted**
+- **57920858**: v24 recipe on E4B (dist/submission_v24-e4b.zip; Idris v24, model swapped), user-approved.
+  Small-model board leader: 0.10 (Oct 29). Next in queue: e4b-s (our E4B agent + v24 sampling).
+
 **2026-11-02 19:20 UTC - v24 scored 0.20 (our best); LoRA v2 still fails on Kaggle**
 - 57867643 Idris v24 unchanged: **0.20** (author 0.24; anchor 0.17; ours 0.13). Best entry so far.
 - LoRA v2 panel24: **1/24** (base 4/24, v1 0/24): no patch 18, cap timeouts 12, raw tool-call text
