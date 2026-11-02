@@ -1,6 +1,13 @@
 # Status
 
 ## Latest
+**2026-11-02 ~06:35 UTC - LoRA v2 passes the Mac check; panel24 run launched**
+- LoRA v2 (tool-call steps only, 900 iters): best val **0.5022** (v1 0.5152). adapter_smoke (30 held-out):
+  tool call when expected **26/26** (base 17/26, v1 21/26), empty **0** (v1 4); on the 4 final-text
+  references it makes a tool call (right for this harness).
+- Exported (258 pairs, 139.6 MB) into the kit (agent_e4b_lora, dated Nov 2). `g4-panel24-e4b-lora` v2
+  running (~1 h GPU). Baseline: base E4B 4/24 (Oct 31, same settings). Keep only at >= 7/24.
+
 **2026-11-01 ~20:00 UTC - cause of the silent adapter found; LoRA v2 config**
 - target_check on the Mac: 7/981 train (4/172 valid) targets render as a bare `<turn|>` (final
   summaries with empty content; the template drops their reasoning) -> the adapter learned to stop
