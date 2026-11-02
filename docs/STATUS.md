@@ -1,6 +1,16 @@
 # Status
 
 ## Latest
+**2026-11-02 19:20 UTC - v24 scored 0.20 (our best); LoRA v2 still fails on Kaggle**
+- 57867643 Idris v24 unchanged: **0.20** (author 0.24; anchor 0.17; ours 0.13). Best entry so far.
+- LoRA v2 panel24: **1/24** (base 4/24, v1 0/24): no patch 18, cap timeouts 12, raw tool-call text
+  in 15 messages. On vLLM it writes calls in a wrong syntax (`call:get_code_neighbors(node=..., ...)`
+  instead of `{key:<|"|>...<|"|>}`), so the parser misses them, and it restarts with "First I install
+  the toolkit." after every nudge. On the Mac (MLX) the same adapter gives 26/26 well-formed calls,
+  so the gap is between MLX training and vLLM serving: how vLLM applies the LoRA (packed qkv /
+  gate_up, q-only on KV-shared layers) or the base weights (MLX 4-bit QAT vs served w4a16).
+- GPU this week: ~1 h real (v2 run).
+
 **2026-11-02 ~06:35 UTC - LoRA v2 passes the Mac check; panel24 run launched**
 - LoRA v2 (tool-call steps only, 900 iters): best val **0.5022** (v1 0.5152). adapter_smoke (30 held-out):
   tool call when expected **26/26** (base 17/26, v1 21/26), empty **0** (v1 4); on the 4 final-text
