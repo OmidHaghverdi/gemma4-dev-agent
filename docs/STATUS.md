@@ -1,6 +1,11 @@
 # Status
 
 ## Latest
+**2026-11-03 ~17:55 UTC - last adapter try launched: fallback v2 (o_proj + MLP, fixed data)**
+- Mac: best val **0.5066**; adapter_smoke 24/26 tool calls, **0 empty**. PEFT: 168 pairs, 116.6 MB, in the kit
+  (agent_e4b_lora, Nov 3). `g4-panel24-e4b-lora` v3 running (~1 h GPU). Keep only at >= 7/24 (base 4/24).
+  If it also fails on vLLM: stop adapter work (decision agreed with the user Nov 2).
+
 **2026-11-02 20:35 UTC - first small-model entry submitted**
 - **57920858**: v24 recipe on E4B (dist/submission_v24-e4b.zip; Idris v24, model swapped), user-approved.
   Small-model board leader: 0.10 (Oct 29). Next in queue: e4b-s (our E4B agent + v24 sampling).
