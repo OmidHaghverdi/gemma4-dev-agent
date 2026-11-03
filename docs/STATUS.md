@@ -1,6 +1,17 @@
 # Status
 
 ## Latest
+**2026-11-03 20:35 UTC - e4b-s submitted; adapter diagnosis plan**
+- **57959936**: e4b-s (our E4B agent: toolkit + E4B prompt + v24 sampling), user-approved.
+- vLLM 0.19.1 source read (wheelhouse): Gemma4 LoRA mapping `model.language_model.` -> `language_model.model.`,
+  packed qkv_proj / gate_up_proj, KV-shared layers keep qkv_proj; scale = alpha/r = 1. Our PEFT keys map
+  correctly, and the o+MLP adapter (no qkv) failed the same way -> export/packing unlikely the cause.
+- Leading hypothesis: serving-prompt shift. The adapter restarts with "First I install the toolkit" after
+  every harness nudge ("Please continue your work..."), which is not in the training data; the harness's
+  tool declarations and history layout may differ from our training render too. Next (free, Mac):
+  replay a real Kaggle conversation (as served, nudges included) through MLX + adapter; if it breaks
+  there, rebuild the SFT data in the harness's exact format and retrain once.
+
 **2026-11-03 20:30 UTC - adapters stopped; first small-model LB score**
 - Fallback LoRA v2 (o+MLP) panel24: **0/24** (base 4/24; LoRA v2 1/24): no patch 18, cap timeouts 12.
   Both fixed adapters pass the Mac check (0 empty, 24-26/26 tool calls) and fail on vLLM. As agreed
