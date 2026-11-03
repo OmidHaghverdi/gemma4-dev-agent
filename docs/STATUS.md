@@ -1,6 +1,15 @@
 # Status
 
 ## Latest
+**2026-11-03 20:30 UTC - adapters stopped; first small-model LB score**
+- Fallback LoRA v2 (o+MLP) panel24: **0/24** (base 4/24; LoRA v2 1/24): no patch 18, cap timeouts 12.
+  Both fixed adapters pass the Mac check (0 empty, 24-26/26 tool calls) and fail on vLLM. As agreed
+  (Nov 2): **adapter work stops**. Finding for the paper: MLX-trained LoRA that is healthy under MLX
+  degrades the agent when served by vLLM on the w4a16 weights (cause not isolated).
+- 57920858 v24 recipe on E4B: **0.05** (~3/58). Small-model leader 0.10 (Oct 29). Next small-model
+  candidate: e4b-s (our E4B agent: toolkit + E4B prompt + v24 sampling), then plain e4b.
+- GPU this week: ~2 h real.
+
 **2026-11-03 ~17:55 UTC - last adapter try launched: fallback v2 (o_proj + MLP, fixed data)**
 - Mac: best val **0.5066**; adapter_smoke 24/26 tool calls, **0 empty**. PEFT: 168 pairs, 116.6 MB, in the kit
   (agent_e4b_lora, Nov 3). `g4-panel24-e4b-lora` v3 running (~1 h GPU). Keep only at >= 7/24 (base 4/24).

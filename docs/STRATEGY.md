@@ -7,10 +7,10 @@ Built on the Oct 31 field check below. Re-checked against new public work every 
 | # | zip in dist/ | what it tests | status |
 |---|---|---|---|
 | 1 | submission_idris_v24.zip | best verified public 31B config (0.24), unchanged | APPROVED, auto-submits when anchor 57816215 scores |
-| 2 | submission_v24-e4b.zip | small-model entry: v24 recipe on E4B; early entry wins small-model ties | built, validated |
+| 2 | submission_v24-e4b.zip | small-model entry: v24 recipe on E4B | 57920858: 0.05 |
 | 3 | submission_e4b-s.zip | our E4B agent + v24 sampling (top_k 64, thinking 4096, output 8192) | built, validated |
 | 4 | v24 + one of our tools (loc.py, or parser-safe edit) | does our tooling add to the best config | build after #1 scores |
-| 5 | E4B + adapter | the distillation bet | ON HOLD: LoRA v1 scored 0/24 vs base 4/24 (Oct 31); fix on the Mac first |
+| 5 | E4B + adapter | the distillation bet | STOPPED Nov 3: v1 0/24, v2 1/24, o+MLP v2 0/24 vs base 4/24 on vLLM |
 Decision rules: a single run is a draw (same zip: 0.13 vs 0.17). Act on gaps of >= 3 tasks (0.05);
 smaller gaps need a repeat. Final week: resubmit the top 2-3 per track; choose finals by repeats, not peaks.
 
