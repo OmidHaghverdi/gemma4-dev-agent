@@ -1,5 +1,34 @@
 # Draft (sections in progress; target 3,000 words total)
 
+## 1. Introduction
+
+The Gemma 4 Developer Agent competition asks whether an autonomous coding agent can run offline, on
+the kind of hardware a developer owns. Agents built on 4-bit Gemma 4 models (31B, or E4B/E2B for the
+small-model prize) fix real Python issues from private repositories under a fixed harness: about
+eight minutes and a few dozen tool calls per issue, one model call at a time, twelve hours for the
+whole test set. The public leaderboard tops out near 0.29, and hundreds of teams sit within a few
+tasks of each other.
+
+Under these limits, what holds a small agent back is mostly not what one would guess from frontier
+agents. We report four measurements and what we changed in response:
+
+1. **Tool-call corruption.** Gemma's structured tool arguments break when they carry source code
+   (26% of `edit_file` calls in public traces). Routing every edit through a single-argument shell
+   command with a quoted heredoc removes the failure by construction (section 3).
+2. **Localisation.** A deterministic BM25 localiser finds a reference file in its top five for 83% of
+   the public tasks, yet for 31B the main loss after localisation is not editing at all before the time
+   runs out; for E4B it is editing the wrong one of several candidates (section 4).
+3. **Budgets.** Time caps, call caps and sampling settings move scores by more than most prompt
+   changes; a public configuration attributes a jump from 0.18 to 0.24 to sampling alone (section 5).
+4. **Training on a laptop.** We fine-tune E4B with LoRA on a 24 GB laptop at 16k-token trajectories by
+   removing three distinct memory costs in MLX (44.8 GB to 12.3 GB, same gradients), and report that
+   an adapter that is healthy under MLX degrades the agent when served by vLLM, a result other teams
+   reproduced independently (section 6).
+
+Finally, we quantify how much evidence a claimed improvement needs: the same submission has scored
+0.13 and 0.17 (section 7). All code that is not part of our submission (the trainer and its tests) is
+released.
+
 ## 3. Tool-call argument corruption, and a tool design that avoids it
 
 Gemma 4 emits tool calls in its own syntax (`<|tool_call>call:NAME{key:<|"|>value<|"|>,...}<tool_call|>`),
@@ -35,6 +64,26 @@ containing raw, unparsed tool-call text fell from 16 to 2 to 0. TODO: count reje
 side: trained on correct calls and served through a different stack, it wrote calls in a malformed
 syntax (`call:NAME(key=...)`) in 15 messages of one 24-task run, which the parser cannot read. Keeping
 the argument surface small and string-only makes an agent more robust to both.
+
+## 4. Deterministic localisation, and what it does not fix
+
+A small model with 28 tool calls cannot afford to explore a repository. We give it a localiser,
+`loc.py`, that ranks files and symbols for an issue in one call, with no model in the loop: BM25 over
+function and class bodies (identifiers split on case and underscores, light stemming), exact matches of
+identifiers quoted in the issue, and paths or traceback frames mentioned in it; tests, docs and examples
+are skipped. On the 129 public tasks, the first version put a file of the reference fix first 48.8% of
+the time and in the top five 70.5%; three rounds of error analysis (URL stripping, stemming, path
+words, a tokenizer split bug) raised this to 56.6% / 82.9% (Hit@1 / Hit@5; Hit@10 88.4%). Public notes
+report 30% for the first identifier grep and 61% top-five for grep plus BM25 [cite]. The repositories
+are in-sample, so these numbers are optimistic for the hidden test repos.
+
+**Localisation was not the bottleneck for 31B.** In 26 of the 31 runs that ended with no patch at all
+(72 runs of our 31B agent), the agent had a reference file open within about 15 seconds, by its second
+or third call. It found the place and then did not commit to an edit before the time cap: the failure
+moves from finding to deciding (section 5). For E4B it is different: in a 24-task run, 9 of the 20
+failures edited a file the reference fix does not touch, so for the small model the remaining errors are
+choosing among candidates rather than finding them. Our two-attempt variant for E4B targets exactly
+this (a second fix on the next candidate file, kept only if its check passes). TODO: results.
 
 ## 6. Training a Gemma 4 E4B LoRA on a 24 GB laptop
 
