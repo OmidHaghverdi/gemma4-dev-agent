@@ -1,6 +1,9 @@
 # Status
 
 ## Latest
+**2026-11-04 19:45 UTC - 57996882 v24-loc submitted (user-approved).** The scorer returns only a score:
+per-task tracking is possible on practice runs (panel24 traces), not inside a leaderboard submission.
+
 **2026-11-04 19:45 UTC - both E4B entries 0.05; v24-loc built**
 - 57959936 e4b-s (our E4B agent + v24 sampling): **0.05**, same as v24-on-E4B (57920858). Small-model
   leader 0.10. E4B solves ~3/58 on the hidden repos with either recipe (practice panel: 4/24).
