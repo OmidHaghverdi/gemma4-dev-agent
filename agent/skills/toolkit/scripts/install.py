@@ -12,10 +12,10 @@ here = os.path.dirname(os.path.abspath(__file__))
 # exports it as TEST_TMPDIR; Docker sets TEST_TMPDIR=/tmp.
 dest = os.path.join(os.environ.get("TEST_TMPDIR") or "/tmp", "t")
 os.makedirs(dest, exist_ok=True)
-for name in ("edit.py", "loc.py", "tests.py"):
+for name in ("edit.py", "loc.py", "tests.py", "attempt.py"):
     shutil.copy(os.path.join(here, name), os.path.join(dest, name))
 
-print("Installed: /tmp/t/loc.py, /tmp/t/edit.py, /tmp/t/tests.py")
+print("Installed: /tmp/t/loc.py, /tmp/t/edit.py, /tmp/t/tests.py, /tmp/t/attempt.py")
 print()
 print("Localize:  python3 /tmp/t/loc.py <<'EOF'")
 print("           <issue text or keywords>")

@@ -70,6 +70,21 @@ VARIANTS = {
 
 VARIANTS["e4b-s"] = {**VARIANTS["e4b"], "sampling": {"top_k": 64, "max_output_tokens": 8192},
                      "thinking_budget": 4096}
+# Two attempts per task (Nov 4 research: E4B wastes most of its time; a richer scaffold is the only
+# measured Gemma-specific gain and it was for E4B; best-of-n by a check is the literature's selection
+# step). /tmp/t/attempt.py saves an attempt and reverts, then restores the best (first PASS, else last).
+VARIANTS["e4b-2try"] = {**VARIANTS["e4b"], "prompt": VARIANTS["e4b"]["prompt"] + [
+    ("5. Run `git diff`. Make sure it contains only intended source changes, then call `submit_patch`."
+     " That ends the task, so do it last.",
+     "5. Second attempt, only if /tmp/check.py still fails after one repair, or you doubt the fix:\n"
+     "   a. `python3 /tmp/t/attempt.py save FAIL` (or PASS): it saves your fix and reverts the tree.\n"
+     "   b. Make a DIFFERENT fix: another cause, another function, or the next file in loc.py's list."
+     " Rerun /tmp/check.py, then `python3 /tmp/t/attempt.py save PASS` or `save FAIL`.\n"
+     "   c. `python3 /tmp/t/attempt.py best` restores the best attempt (the first that passed).\n"
+     "   If the first check passes, skip this step. With under 25% of the budget left, skip it too.\n"
+     "6. Run `git diff`. Make sure it contains only intended source changes, then call `submit_patch`."
+     " That ends the task, so do it last."),
+]}
 
 
 def main():
