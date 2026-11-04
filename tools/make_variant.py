@@ -52,6 +52,7 @@ VARIANTS = {
     # credits Gemma's recommended sampling (temperature 1.0 + top_k 64) for 0.18 -> 0.24 and uses
     # thinking 4096 / output 8192 with 28 calls / 8 min.
     # v24 on E4B: the small-model candidate with the strongest public 31B recipe.
+    "v24": {"base": "third_party/idris_v24"},  # unchanged (LB 0.20 for us, 57867643)
     "v24-e4b": {"base": "third_party/idris_v24", "model": "gemma-4-e4b-it-qat-w4a16-ct"},
     # v24 + our localiser (loc.py: Hit@5 82% on the public tasks vs grep+BM25 61% in public notes):
     # one install call, then loc.py replaces the single git grep. Edit tools stay v24's.

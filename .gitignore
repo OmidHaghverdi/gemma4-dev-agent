@@ -22,3 +22,5 @@ dist/
 models/
 adapters/
 kaggle/kit/agent_e4b_lora/
+kaggle/kit/agent_v24/
+kaggle/kit/agent_v24loc/
