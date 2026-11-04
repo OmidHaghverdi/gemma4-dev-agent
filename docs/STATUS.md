@@ -1,6 +1,14 @@
 # Status
 
 ## Latest
+**2026-11-04 19:45 UTC - both E4B entries 0.05; v24-loc built**
+- 57959936 e4b-s (our E4B agent + v24 sampling): **0.05**, same as v24-on-E4B (57920858). Small-model
+  leader 0.10. E4B solves ~3/58 on the hidden repos with either recipe (practice panel: 4/24).
+- Built + validated `dist/submission_v24-loc.zip` (variant v24-loc): Idris v24 (0.20 for us) + our toolkit
+  skill; one install call, then loc.py replaces v24's single git grep; v24's edit tools, sampling and
+  budget unchanged. Waits for the user's yes (today's slot open until 00:00 UTC).
+- Not done Nov 4 (session idle, check-ins did not fire): adapter replay script.
+
 **2026-11-03 20:35 UTC - e4b-s submitted; adapter diagnosis plan**
 - **57959936**: e4b-s (our E4B agent: toolkit + E4B prompt + v24 sampling), user-approved.
 - vLLM 0.19.1 source read (wheelhouse): Gemma4 LoRA mapping `model.language_model.` -> `language_model.model.`,

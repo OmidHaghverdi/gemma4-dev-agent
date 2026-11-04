@@ -53,6 +53,17 @@ VARIANTS = {
     # thinking 4096 / output 8192 with 28 calls / 8 min.
     # v24 on E4B: the small-model candidate with the strongest public 31B recipe.
     "v24-e4b": {"base": "third_party/idris_v24", "model": "gemma-4-e4b-it-qat-w4a16-ct"},
+    # v24 + our localiser (loc.py: Hit@5 82% on the public tasks vs grep+BM25 61% in public notes):
+    # one install call, then loc.py replaces the single git grep. Edit tools stay v24's.
+    "v24-loc": {"base": "third_party/idris_v24", "add_toolkit": True, "prompt": [
+        ("- Search once with `git grep -n \"SPECIFIC_TOKEN\" -- '*.py' | head -20`. Use the most specific"
+         " identifier or error string from the issue.",
+         "- Your first tool call: `run_skill_script` with skill_name=\"toolkit\" and"
+         " file_path=\"scripts/install.py\" (its own tool, never inside run_command).\n"
+         "- Then rank files once: `run_command` with `python3 /tmp/t/loc.py <<'EOF'`, the issue title, key"
+         " sentences, identifiers and traceback lines, then `EOF`. It prints the likely files and symbols.\n"
+         "- If loc.py is unavailable, search once with `git grep -n \"SPECIFIC_TOKEN\" -- '*.py' | head -20`."),
+    ]},
     # Our E4B agent with v24's sampling (E4B is fast, so the bigger thinking/output budget costs little).
 }
 
@@ -77,6 +88,15 @@ def main():
         s = open(p).read()
         s, n = re.subn(r"(?m)^(\s+thinking_budget:) .*$", rf"\g<1> {over['thinking_budget']}", s)
         assert n == 1, "sampling.yaml must have exactly one thinking_budget"
+        open(p, "w").write(s)
+    if over.get("add_toolkit"):
+        shutil.copytree(os.path.join(ROOT, "agent", "skills", "toolkit"), os.path.join(out, "skills", "toolkit"),
+                        ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store"))
+        p = os.path.join(out, "agent.yaml")
+        s = open(p).read()
+        assert "skills:" not in s
+        s, n = re.subn(r"(?m)^(generate_content_config: .*)$", r"skills:\n  - skills/toolkit\n\g<1>", s)
+        assert n == 1
         open(p, "w").write(s)
     for key, val in over.get("sampling", {}).items():
         p = os.path.join(out, "configs", "sampling.yaml")
