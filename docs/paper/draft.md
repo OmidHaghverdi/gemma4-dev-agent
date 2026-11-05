@@ -1,4 +1,4 @@
-# Draft (sections in progress; target 3,000 words total)
+# Draft (full; limit 3,000 words)
 
 ## Abstract
 
@@ -23,24 +23,12 @@ whole test set. The public leaderboard tops out near 0.29, and hundreds of teams
 tasks of each other.
 
 Under these limits, what holds a small agent back is mostly not what one would guess from frontier
-agents. We report four measurements and what we changed in response:
-
-1. **Tool-call corruption.** Gemma's structured tool arguments break when they carry source code
-   (26% of `edit_file` calls in public traces). Routing every edit through a single-argument shell
-   command with a quoted heredoc removes the failure by construction (section 3).
-2. **Localisation.** A deterministic BM25 localiser finds a reference file in its top five for 83% of
-   the public tasks, yet for 31B the main loss after localisation is not editing at all before the time
-   runs out; for E4B it is editing the wrong one of several candidates (section 4).
-3. **Budgets.** Time caps, call caps and sampling settings move scores by more than most prompt
-   changes; a public configuration attributes a jump from 0.18 to 0.24 to sampling alone (section 5).
-4. **Training on a laptop.** We fine-tune E4B with LoRA on a 24 GB laptop at 16k-token trajectories by
-   removing three distinct memory costs in MLX (44.8 GB to 12.3 GB, same gradients), and report that
-   an adapter that is healthy under MLX degrades the agent when served by vLLM, a result other teams
-   reproduced independently (section 6).
-
-Finally, we quantify how much evidence a claimed improvement needs: the same submission has scored
-0.13 and 0.17 (section 7). All code that is not part of our submission (the trainer and its tests) is
-released.
+agents. We report four measurements and what we changed in response: tool-call corruption and a
+parser-proof tool channel (section 3); deterministic localisation and why it is not the 31B bottleneck
+(section 4); budgets, which moved our results more than any prompt change (section 5); and LoRA
+training of E4B on a laptop, with the gap between a healthy adapter and a better agent (section 6).
+Section 7 states how much evidence a gain needs when the same submission scores 0.13 and 0.17. The
+trainer and its tests, which are not part of our submission, are released.
 
 ## 2. Related work
 
