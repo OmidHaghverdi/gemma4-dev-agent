@@ -1,6 +1,23 @@
 # Status
 
 ## Latest
+**2026-11-05 05:20 UTC - failure report: 0.24 bundle vs v24-loc on panel24 (full table: docs/failure_v24_v24loc.md)**
+| run | solved | wrong/partial fix | wrong file | out of calls | out of time |
+|---|---|---|---|---|---|
+| v24 (Idris, LB 0.20) | **13/24** | 4 | 3 | 3 | 1 |
+| v24-loc (LB pending) | **15/24** | 3 | 4 | 0 | 2 |
+Best panel24 results so far (our v3: 12). +2 is within noise, but v24-loc's out-of-calls dropped 3 -> 0.
+Fixable, by mechanism:
+- **write_file to /tmp is always rejected** ("Path traversal ... escapes workspace root"): 15 (v24) / 20 (v24-loc)
+  wasted calls per 24 tasks, the model's scratch scripts never get written. v24's prompt says scratch goes
+  through run_command, the model uses write_file anyway. Fix: drop write_file (new files via run_command).
+- out of calls (v24: 3 tasks hit 28 while editing): the wasted write_file calls are part of it.
+- wrong file (3-4): one or two tasks per run; loc.py helps some, not all.
+- wrong/partial fix and out of time (5-6): model capability under the 8 min cap; no cheap fix.
+- edit_file itself was healthy for 31B: 35/38 and 49/50 ok (the 26% rejection is a public-trace figure).
+- The overnight check-ins did not fire (third time); results collected by hand at 05:10 UTC.
+  g4-panel24-e4b2try pushed 05:07 UTC.
+
 **2026-11-04 19:45 UTC - 57996882 v24-loc submitted (user-approved).** The scorer returns only a score:
 per-task tracking is possible on practice runs (panel24 traces), not inside a leaderboard submission.
 
