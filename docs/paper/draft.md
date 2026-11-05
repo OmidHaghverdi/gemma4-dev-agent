@@ -85,6 +85,48 @@ failures edited a file the reference fix does not touch, so for the small model 
 choosing among candidates rather than finding them. Our two-attempt variant for E4B targets exactly
 this (a second fix on the next candidate file, kept only if its check passes). TODO: results.
 
+## 5. Budgets: the time cap, the call cap and sampling
+
+The harness gives each agent four limits (minutes per task, tool calls, turns, seconds per command)
+and the whole hidden set must finish in twelve hours, container setup included, or the submission
+gets no score. With about 120 hidden tasks and roughly a minute of setup each (calibrated from a
+scorer run reported publicly [cite]), every extra minute of cap that tasks actually use costs up to two
+hours of wall clock. We first set limits defensively: 4.5 minutes, 50 calls, a 1,024-2,048-token
+thinking budget, 4,096 output tokens and a low temperature. That agent solved 12 of 24 practice tasks
+and 0.13 on the public leaderboard; 46% of its practice runs hit the time cap.
+
+**Most solves need more than our cap.** The best public 31B configuration [Idris v24] spends the
+budget differently: 8 minutes but only 28 calls, temperature 1.0 with top-k 64 (Gemma's recommended
+sampling), a 4,096-token thinking budget and 8,192 output tokens. Its author reports going from 0.18
+to 0.24 by the sampling change alone. On our panel it solved 13 of 24 (0.20 on the leaderboard for us),
+and 5 of those 13 took longer than 270 s, so under our old cap they would have been cut off. Its mean
+task takes 256 s (median 18.5 calls), which projects to about 10.4 hours for 120 tasks: close to the
+limit, but under it.
+
+**Calls bind before time once tools waste them.** With a 28-call cap the failures move: in the v24
+run 3 tasks ran out of calls (all while editing) and only 1 ran out of time. One cause was a tool the
+model kept using against the rules: `write_file` to a scratch path is always rejected by the sandbox,
+and was called 15 times in that run (20 with our localiser). Giving v24 our localiser (`loc.py` in
+place of its single `git grep`, section 4) cut out-of-calls failures from 3 to 0 and solved 15 of 24;
+the 2-task gain is inside the noise of section 7, but the shift in failure classes is not. Thinking
+budget, by contrast, mattered little for 31B: halving it from 2,048 to 1,024 tokens kept 12 of 24 and
+saved 20 s per task.
+
+**Table 5.** Failure classes on the 24-task practice panel (31B, one run each).
+
+| configuration | solved | wrong or partial fix | wrong file | out of calls | out of time |
+|---|---|---|---|---|---|
+| ours v3 (4.5 min, 50 calls) | 12 | 4 | 1 | 0 | 7 |
+| Idris v24 (8 min, 28 calls) | 13 | 4 | 3 | 3 | 1 |
+| v24 + loc.py | 15 | 3 | 4 | 0 | 2 |
+
+Our own agent never ran out of calls but lost 7 tasks to the clock; the 8-minute configurations
+trade most of those for a few out-of-calls and wrong-file failures.
+TODO: add the leaderboard column (0.13 / 0.20 / pending) and v24-loc-nw (no write_file).
+
+The lesson for small agents is that a budget is a design choice, not a safety margin: the cap has to
+leave room for the slow tasks a model can solve, and every tool that can fail eats into the call cap.
+
 ## 6. Training a Gemma 4 E4B LoRA on a 24 GB laptop
 
 The small-model bonus asks for an agent built on Gemma 4 E2B or E4B, and LoRA adapters are allowed.
