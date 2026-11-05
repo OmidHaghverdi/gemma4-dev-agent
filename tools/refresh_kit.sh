@@ -10,6 +10,7 @@ python3 tools/make_variant.py 31b-terse kaggle/kit/agent_terse
 python3 tools/make_variant.py v24 kaggle/kit/agent_v24
 python3 tools/make_variant.py v24-loc kaggle/kit/agent_v24loc
 python3 tools/make_variant.py e4b-2try kaggle/kit/agent_e4b2try
+python3 tools/make_variant.py e4b-mx kaggle/kit/agent_e4bmx
 # A trained E4B adapter (PEFT dir from tools/mlx_to_peft.py, gitignored) adds agent_e4b_lora.
 rm -rf kaggle/kit/agent_e4b_lora
 if [ -d adapters/e4b_lora_peft/e4b_lora ]; then

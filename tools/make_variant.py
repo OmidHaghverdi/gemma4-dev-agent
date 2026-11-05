@@ -89,6 +89,9 @@ VARIANTS["e4b-2try"] = {**VARIANTS["e4b"], "prompt": VARIANTS["e4b"]["prompt"] +
 ]}
 
 VARIANTS["v24-loc-nw"] = {**VARIANTS["v24-loc"], "drop_tools": ["write_file"]}
+# The only measured Gemma-specific gain for E4B: the scaffold study's "max" setup (nine-rule prompt,
+# code-graph tools, analyzer sub-agent), unchanged; see third_party/scaffold_max/SOURCE.md.
+VARIANTS["e4b-mx"] = {"base": "third_party/scaffold_max"}
 
 
 def main():
