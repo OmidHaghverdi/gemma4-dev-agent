@@ -134,7 +134,8 @@ saved 20 s per task.
 
 Our own agent never ran out of calls but lost 7 tasks to the clock; the 8-minute configurations
 trade most of those for a few out-of-calls and wrong-file failures.
-TODO: add the leaderboard column (0.13 / 0.20 / pending) and v24-loc-nw (no write_file).
+On the public leaderboard the three scored 0.13, 0.20 and 0.18: the last two differ by about one task.
+TODO: v24-loc-nw (no write_file) score.
 
 The lesson for small agents is that a budget is a design choice, not a safety margin: the cap has to
 leave room for the slow tasks a model can solve, and every tool that can fail eats into the call cap.

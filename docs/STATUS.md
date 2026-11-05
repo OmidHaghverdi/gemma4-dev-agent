@@ -1,6 +1,11 @@
 # Status
 
 ## Latest
+**2026-11-05 12:23 UTC - 57996882 v24-loc: public 0.18 (v24 alone: 0.20); 58022622 v24-loc-nw submitted (user-approved)**
+- 0.18 vs 0.20 is ~1 task of 58: inside the noise (same zip 0.13/0.17). Practice panel said 15 vs 13: also noise.
+  So loc.py neither helps nor hurts 31B measurably. v24-loc-nw (no write_file) is scoring.
+- Paper: full draft (abstract + sections 1-8), 2,849 words; numbers freeze Nov 8.
+
 **2026-11-05 ~06:30 UTC - E4B two-attempts: 5/24 vs base 4/24 (below the >= 7 bar, not submitted)**
 - e4b-2try: solved 5, wrong/partial fix 7, wrong file 5 (base 9), edits failed 5, never edited 1, breaks code 1.
   Fewer wrong-file failures, but they turn into wrong fixes: no clear gain; within noise.
