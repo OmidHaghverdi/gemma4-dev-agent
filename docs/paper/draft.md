@@ -1,5 +1,18 @@
 # Draft (sections in progress; target 3,000 words total)
 
+## Abstract
+
+We build a coding agent on 4-bit Gemma 4 for the Gemma 4 Developer Agent competition, where every
+issue gets eight minutes and a few dozen tool calls on modest hardware. Four measurements shaped it.
+Gemma's structured tool arguments break on source code (26% of `edit_file` calls in public traces), so
+we route every edit through one quoted shell heredoc. A deterministic BM25 localiser finds a reference
+file in its top five for 83% of public tasks, yet for 31B the main loss is not editing before the cap.
+Budgets matter more than prompts: an 8-minute, 28-call configuration with Gemma's recommended sampling
+turned 7 time-outs into 1 on our practice panel. Finally, we train a Gemma 4 E4B LoRA on 16k-token agent
+trajectories on a 24 GB laptop by removing three memory costs in MLX (44.8 to 12.3 GB, same gradients),
+and report that the adapter, healthy under MLX, hurts the agent when served by vLLM. The trainer and
+its tests are released.
+
 ## 1. Introduction
 
 The Gemma 4 Developer Agent competition asks whether an autonomous coding agent can run offline, on
@@ -28,6 +41,17 @@ agents. We report four measurements and what we changed in response:
 Finally, we quantify how much evidence a claimed improvement needs: the same submission has scored
 0.13 and 0.17 (section 7). All code that is not part of our submission (the trainer and its tests) is
 released.
+
+## 2. Related work
+
+Agentless [arXiv 2407.01489] showed that a fixed localise-repair-validate pipeline is strong for its
+cost, and minimal bash-only agents match tool-rich ones with strong models [mini-swe-agent]; our
+single-channel design follows both. Learned localisers (LocAgent, SHERLOC) reach 78-94% file accuracy
+with large models; ours is a cheap lexical member of that family. Reproduction tests help select
+patches more than generate them [SWT-Bench; ReProAgent]. Within this competition, a five-seed study
+found that richer scaffolding helps E4B (10.0% to 15.4%) but not larger Gemmas [Zenodo 23834104], and
+another team's LoRA adapters also failed to beat their base model [Peoplerepabulic]: our section 6 adds
+a memory-bounded way to train such adapters on a laptop and a second null result for serving them.
 
 ## 3. Tool-call argument corruption, and a tool design that avoids it
 
@@ -213,3 +237,11 @@ below that bar (v24 vs v24 + loc.py, 13 vs 15; E4B with two attempts, 5 vs 4) is
 in failure classes, not as a gain. With hundreds of teams within 0.04 of each other, we expect the
 private ranking to reshuffle much of that pack, and we chose our final submissions by repeats, not
 peaks.
+
+## 8. Conclusion
+
+For a small, offline agent under hard limits, the cheapest gains came from removing failure modes:
+a tool channel the parser cannot corrupt, a localiser that costs one call, and budgets that leave
+room for slow but solvable tasks. Training is now possible on the hardware the competition is about,
+but turning a lower validation loss into more solved issues needs the serving path to match the
+training one exactly; we release the trainer so others can test that.
