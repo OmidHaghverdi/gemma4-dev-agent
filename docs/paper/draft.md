@@ -201,3 +201,15 @@ large vocabulary and a partial training target; the blockwise, window-aware atte
 with sliding windows; and the layer-by-layer backward to any stack of layers where one autograd graph
 retains too much, including KV-shared architectures (Gemma 3n, Gemma 4). The trainer and its CPU
 tests are published as a notebook (TODO link).
+
+## 7. How much evidence a gain needs
+
+The public leaderboard has 58 tasks, so one task is 1.7 points, and scoring is not deterministic:
+the same zip has scored 0.13 and 0.17 [victorzhong0110], a public "0.24" notebook scored 0.18 on its
+author's own row, and repeated runs move by about 1.5-3 tasks (standard deviation) [harshitsama]. On
+our 24-task practice panel, about 15% of tasks flip between identical runs. We therefore act only on
+gaps of at least 3 tasks (0.05) and repeat anything smaller; every comparison in this paper that is
+below that bar (v24 vs v24 + loc.py, 13 vs 15; E4B with two attempts, 5 vs 4) is reported as a change
+in failure classes, not as a gain. With hundreds of teams within 0.04 of each other, we expect the
+private ranking to reshuffle much of that pack, and we chose our final submissions by repeats, not
+peaks.
