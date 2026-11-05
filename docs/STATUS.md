@@ -1,6 +1,12 @@
 # Status
 
 ## Latest
+**2026-11-05 19:03 UTC - g4-panel24-e4bmx pushed (E4B + the scaffold study's max setup, ~1 h real GPU)**
+- Variant e4b-mx = third_party/scaffold_max (mobius-style/gemma4-scaffold-capacity v1.0.5, Apache-2.0):
+  nine-rule prompt, 3 code-graph tools, the sample's analyzer sub-agent (E4B), temp 1.0, thinking 4096,
+  output 16384, 6 min / 50 calls / 150 s. Study: E4B 10.0 -> 15.4% (CI +2.3..+8.8). Validated.
+- Bar (user-agreed): >= 7/24 on panel24 (base E4B 4/24) -> ask to submit; else stop E4B work.
+
 **2026-11-05 12:23 UTC - 57996882 v24-loc: public 0.18 (v24 alone: 0.20); 58022622 v24-loc-nw submitted (user-approved)**
 - 0.18 vs 0.20 is ~1 task of 58: inside the noise (same zip 0.13/0.17). Practice panel said 15 vs 13: also noise.
   So loc.py neither helps nor hurts 31B measurably. v24-loc-nw (no write_file) is scoring.
