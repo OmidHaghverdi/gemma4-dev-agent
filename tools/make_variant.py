@@ -56,6 +56,8 @@ VARIANTS = {
     "v24-e4b": {"base": "third_party/idris_v24", "model": "gemma-4-e4b-it-qat-w4a16-ct"},
     # v24 + our localiser (loc.py: Hit@5 82% on the public tasks vs grep+BM25 61% in public notes):
     # one install call, then loc.py replaces the single git grep. Edit tools stay v24's.
+    # Nov 5 failure report: write_file to /tmp is rejected by the harness ("escapes workspace root")
+    # 15-20 times per 24 tasks; scratch scripts go through run_command, so drop write_file.
     "v24-loc": {"base": "third_party/idris_v24", "add_toolkit": True, "prompt": [
         ("- Search once with `git grep -n \"SPECIFIC_TOKEN\" -- '*.py' | head -20`. Use the most specific"
          " identifier or error string from the issue.",
@@ -86,6 +88,8 @@ VARIANTS["e4b-2try"] = {**VARIANTS["e4b"], "prompt": VARIANTS["e4b"]["prompt"] +
      " That ends the task, so do it last."),
 ]}
 
+VARIANTS["v24-loc-nw"] = {**VARIANTS["v24-loc"], "drop_tools": ["write_file"]}
+
 
 def main():
     name, out = sys.argv[1], sys.argv[2]
@@ -104,6 +108,12 @@ def main():
         s = open(p).read()
         s, n = re.subn(r"(?m)^(\s+thinking_budget:) .*$", rf"\g<1> {over['thinking_budget']}", s)
         assert n == 1, "sampling.yaml must have exactly one thinking_budget"
+        open(p, "w").write(s)
+    for tool in over.get("drop_tools", []):
+        p = os.path.join(out, "agent.yaml")
+        s = open(p).read()
+        s, n = re.subn(rf"(?m)^  - {tool}\n", "", s)
+        assert n == 1, f"agent.yaml must list {tool} once"
         open(p, "w").write(s)
     if over.get("add_toolkit"):
         shutil.copytree(os.path.join(ROOT, "agent", "skills", "toolkit"), os.path.join(out, "skills", "toolkit"),
