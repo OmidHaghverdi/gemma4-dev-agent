@@ -1,6 +1,12 @@
 # Strategy to the end (written 2026-10-30, 33 days left)
 
-## CURRENT PLAN (single source of truth; updated 2026-10-31 06:00 UTC)
+## CURRENT PLAN (single source of truth; updated 2026-11-05 20:00 UTC)
+**Nov 5 update.** E4B is capability-limited: 4-5/24 on panel24 with every recipe (ours, v24, two attempts,
+adapter, scaffold study's max setup), 0.05 on the LB twice. E4B GPU work stopped. Main board: v24 0.20,
+v24-loc 0.18, v24-loc-nw scoring. Priority: paper (submit Nov 11), then 31B changes measured on a panel of
+flip-prone tasks (3 repeats each) instead of single 24-task runs.
+
+### (Oct 31 plan, kept for the record)
 Built on the Oct 31 field check below. Re-checked against new public work every 3 days (scheduled).
 
 **Leaderboard queue** (1 slot/day, one scoring at a time; each needs the user's yes unless marked approved)

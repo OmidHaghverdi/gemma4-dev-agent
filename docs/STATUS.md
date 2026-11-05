@@ -1,6 +1,13 @@
 # Status
 
 ## Latest
+**2026-11-05 19:45 UTC - e4b-mx (scaffold study's max setup): 4/24 = base E4B. Below the 7/24 bar: E4B work stopped.**
+- Solved fastapi 9425 14301 14458, rich 3905: the same tasks plain E4B solves. wrong file 8, wrong/partial
+  fix 6, edits failed 4, breaks code 1, never edited 1. Mean 89 s/task (of 6 min); 35.7 min wall, ~1.2 h GPU.
+- Extra tools barely used (analyzer 1 call, code-graph 3 in 24 tasks), as in the study. The study's +5 points
+  (llama.cpp, 104 tasks) does not show on our panel; E4B stays at ~4/24 across 6 recipes.
+- Decision (agreed with the user): no more E4B GPU work; small-model entry = best existing E4B zip.
+
 **2026-11-05 19:03 UTC - g4-panel24-e4bmx pushed (E4B + the scaffold study's max setup, ~1 h real GPU)**
 - Variant e4b-mx = third_party/scaffold_max (mobius-style/gemma4-scaffold-capacity v1.0.5, Apache-2.0):
   nine-rule prompt, 3 code-graph tools, the sample's analyzer sub-agent (E4B), temp 1.0, thinking 4096,
