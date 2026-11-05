@@ -1,6 +1,11 @@
 # Status
 
 ## Latest
+**2026-11-05 ~06:30 UTC - E4B two-attempts: 5/24 vs base 4/24 (below the >= 7 bar, not submitted)**
+- e4b-2try: solved 5, wrong/partial fix 7, wrong file 5 (base 9), edits failed 5, never edited 1, breaks code 1.
+  Fewer wrong-file failures, but they turn into wrong fixes: no clear gain; within noise.
+- Watcher running: submits v24-loc-nw (user-approved Nov 5) once 57996882 v24-loc is scored.
+
 **2026-11-05 05:20 UTC - failure report: 0.24 bundle vs v24-loc on panel24 (full table: docs/failure_v24_v24loc.md)**
 | run | solved | wrong/partial fix | wrong file | out of calls | out of time |
 |---|---|---|---|---|---|
