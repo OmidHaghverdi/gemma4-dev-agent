@@ -146,3 +146,29 @@ sandbox exception each time unless excluded in its settings.
   rejects the adapter, retrain with `keys` limited to o_proj + mlp.
 - The scorer image and 4xL4 TP were not part of the public kit's check (it ran 31B on one A100).
 - Sweep scale 0.5 / 1.0 at inference (PLAN: alpha 8 vs 16): edit `lora_alpha` in adapter_config.json.
+
+## LoRA v3 (Nov 14): on-policy, as served, gentle
+Why v1/v2 failed (Kaggle traces, re-read Nov 14): not vLLM. v2's tool calls were well-formed; it
+(1) never ended a session (327 submit_patch calls in 24 tasks: `tool_steps_only` removed every final
+text turn) and (2) explored without editing (it copied 31B's long exploration under a prompt that asks
+for something else, at scale 1.0 / lr 1e-4 / 900 updates). `extract_sft.py` also split one model call
+into several assistant messages (thinking / text / tool-call trace steps), the source of v1's empty turns.
+
+v3 changes all three:
+| | v1/v2 | v3 |
+|---|---|---|
+| data | 31B runs rewritten into our prompt (`convert_kit.py`, `extract_sft.py`) | E4B's own resolved runs, recorded at the server boundary (`kaggle/runner.py` -> requests.jsonl) |
+| rendering | our template call on rebuilt messages | `tools/build_rft.py`: kept only if the prompt has exactly the served `prompt_tokens`; token ids stored |
+| final turn | dropped | kept (the turn that ends a session) |
+| strength | scale 1.0, lr 1e-4, 900 single updates | scale 0.5, lr 5e-5, 2 epochs, accumulation 8 (`tools/mlx_lora_e4b_rft.yaml`) |
+| Mac check | single-step format only | `tools/mlx_tests/rft_smoke.py`: step type vs the served run, incl. "call instead of the final text" |
+
+Steps:
+1. Kaggle: `kaggle/collect-e4b` (79 sound tasks outside panel24, 2 rounds, 4 at a time) -> runs/g4-collect-e4b.
+2. Cloud or Mac: `python3 tools/build_rft.py TOKENIZER_DIR data/rft runs/g4-collect-e4b [more runs]`
+   (needs `tokenizers`, `jinja2`; TOKENIZER_DIR = tokenizer.json, tokenizer_config.json, chat_template.jinja of
+   google/gemma-4-E4B-it-qat-w4a16-ct). Check `drop_not_as_served` is ~0.
+3. Mac: `python3 tools/mlx_train_lora.py -c tools/mlx_lora_e4b_rft.yaml`, then
+   `python3 tools/mlx_tests/rft_smoke.py adapters/e4b_rft`. Export the final adapter (not best/):
+   `python3 tools/mlx_to_peft.py adapters/e4b_rft adapters/e4b_rft_peft/e4b_rft`.
+4. Kaggle panel24 (held out: no panel task is in the data): keep only at >= 7/24 (base 4/24).

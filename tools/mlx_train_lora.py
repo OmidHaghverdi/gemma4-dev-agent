@@ -30,7 +30,7 @@ import mlx.core as mx
 import mlx.nn as nn
 import mlx.optimizers as optim
 import yaml
-from mlx.utils import tree_flatten, tree_map_with_path, tree_unflatten
+from mlx.utils import tree_flatten, tree_map, tree_map_with_path, tree_unflatten
 from mlx_lm.tuner.datasets import ChatDataset
 from mlx_lm.tuner.utils import linear_to_lora_layers
 from mlx_lm.utils import load
@@ -308,13 +308,21 @@ def load_split(path, tokenizer, max_len, tool_steps_only=True, min_target=9):
     steps empty vs 0 for base; Kaggle panel24 0/24). Targets under min_target tokens are dropped too.
     Returns (examples, skipped as {reason: count})."""
     rows = [json.loads(l) for l in open(path)] if os.path.exists(path) else []
-    ds = ChatDataset(rows, tokenizer, mask_prompt=True)
+    # Rows from tools/build_rft.py carry the token ids as served ("prompt_ids", "completion_ids");
+    # chat rows ({"messages", "tools"}, tools/sft_to_mlx.py) are rendered here.
+    served = bool(rows) and "prompt_ids" in rows[0]
+    ds = None if served else ChatDataset(rows, tokenizer, mask_prompt=True)
     out, skipped = [], {"too long": 0, "no tool call": 0, "short target": 0}
     for i in range(len(rows)):
-        if tool_steps_only and not rows[i]["messages"][-1].get("tool_calls"):
+        is_tool = rows[i]["kind"].startswith("tool:") if served else bool(rows[i]["messages"][-1].get("tool_calls"))
+        if tool_steps_only and not is_tool:
             skipped["no tool call"] += 1
             continue
-        tokens, offset = ds.process(rows[i])
+        if served:
+            tokens, offset = rows[i]["prompt_ids"] + rows[i]["completion_ids"], len(rows[i]["prompt_ids"])
+            min_target = 1  # the short final answer after submit_patch is the step that ends a session
+        else:
+            tokens, offset = ds.process(rows[i])
         if len(tokens) > max_len:
             skipped["too long"] += 1
             continue
@@ -355,7 +363,9 @@ def main():
     # A re-downloaded model silently loses sft_to_mlx.py --patch-template, and then every prompt
     # is rendered with thinking off, unlike vLLM serving. Refuse to train on that.
     tpl = os.path.join(cfg["model"], "chat_template.jinja")
-    if os.path.exists(tpl) and "enable_thinking | default(true)" not in open(tpl).read():
+    first = open(os.path.join(cfg["data"], "train.jsonl")).readline() if os.path.exists(os.path.join(cfg["data"], "train.jsonl")) else ""
+    served_rows = '"prompt_ids"' in first  # already rendered and tokenised as served: the template is not used
+    if not served_rows and os.path.exists(tpl) and "enable_thinking | default(true)" not in open(tpl).read():
         raise SystemExit(f"{tpl} defaults to thinking off. Run tools/sft_to_mlx.py ... --patch-template "
                          "(or rebuild the data with it) before training.")
     model, tokenizer = load(cfg["model"])
@@ -379,8 +389,19 @@ def main():
     if not train:
         raise SystemExit(f"no training example fits {max_len} tokens; raise --max-seq-length")
 
+    # Optional gentle-training knobs (on-policy runs): `epochs` sets iters to that many passes,
+    # `grad_accumulation` averages the gradients of N examples per optimizer update, `warmup_fraction`
+    # ramps the learning rate linearly over the first updates.
+    if cfg.get("epochs"):
+        cfg["iters"] = int(len(train) * cfg["epochs"])
+    accum = int(cfg.get("grad_accumulation", 1))
+    n_updates = max(1, cfg["iters"] // accum)
+    warm = int(n_updates * cfg.get("warmup_fraction", 0.0))
     opt = optim.Adam(learning_rate=cfg["learning_rate"])
+    print(f"{cfg['iters']} examples, {n_updates} updates (accumulation {accum}, warmup {warm}), "
+          f"lr {cfg['learning_rate']}, LoRA scale {cfg['lora_parameters'].get('scale')}", flush=True)
     chunk = args.chunk
+    acc, updates = None, 0
 
     def evaluate():
         model.eval()
@@ -411,7 +432,8 @@ def main():
             print(f"iter {it}: val loss {vl:.4f}, peak mem {peak_gb():.1f} GB", flush=True)
             if vl < best and not probe:
                 best = vl
-                save(model, cfg, os.path.join(adapter_path, "best"))
+                if it > 1:  # iteration 1 is the untrained adapter: never export that as "best"
+                    save(model, cfg, os.path.join(adapter_path, "best"))
         if pos >= len(order):
             random.shuffle(order)
             pos = 0
@@ -419,8 +441,20 @@ def main():
         pos += 1
         l, k, grads = target_loss_and_grad(model, mx.array([tokens]), offset - 1, chunk,
                                            block=args.attn_block or len(tokens))
-        opt.update(model, grads)
-        mx.eval(model.parameters(), opt.state)
+        if accum == 1:
+            opt.update(model, grads)
+            mx.eval(model.parameters(), opt.state)
+        else:
+            acc = grads if acc is None else tree_map(lambda a, b: a + b, acc, grads)
+            mx.eval(acc)
+            if it % accum == 0 or it == cfg["iters"]:
+                n_acc = accum if it % accum == 0 else it % accum
+                updates += 1
+                if warm:
+                    opt.learning_rate = cfg["learning_rate"] * min(1.0, updates / warm)
+                opt.update(model, tree_map(lambda g: g / n_acc, acc))
+                mx.eval(model.parameters(), opt.state)
+                acc = None
         run_loss += l
         run_n += 1
         seen += len(tokens)
