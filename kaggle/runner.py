@@ -11,8 +11,10 @@ MODE = "__MODE__"
 TASK_IDS = __TASK_IDS__  # None = all tasks
 CONCURRENCY = __CONCURRENCY__
 AGENT_NAME = "__AGENT_NAME__"  # dir inside the g4-agent-kit dataset: agent (31B) or agent_e4b
+ROUNDS = __ROUNDS__  # agent mode: run the task list this many times (on-policy data collection)
 
 import asyncio
+import contextvars
 import glob
 import json
 import logging
@@ -98,6 +100,7 @@ print(f"{len(tasks)} tasks, mode={MODE}, concurrency={CONCURRENCY}", flush=True)
 ev = yaml.safe_load((AGENT_DIR / "eval_config.yaml").read_text()).get("evaluation", {})
 limits, gen_constraints = build_submission_limits()
 models, adapters, server = None, None, None
+CUR_TASK = contextvars.ContextVar("cur_task", default=None)  # "<task id>#<label>" of the running task
 
 if MODE == "agent":
     import litellm
@@ -128,6 +131,30 @@ if MODE == "agent":
     server.start()
     print(f"vLLM ready in {time.time() - t0:.0f}s", flush=True)
     models = server.create_model_registry(aliases=[model_name], model_prefix="openai/", api_key="EMPTY")
+
+    # Record every model request and response exactly as sent to the server (requests.jsonl):
+    # the source for on-policy LoRA data (tools/build_rft.py). Never allowed to break a run.
+    from google.adk.models import lite_llm as _ll
+    _REC = open(WORK / "requests.jsonl", "a")
+    _orig_acompletion = _ll.LiteLLMClient.acompletion
+
+    def _plain(o):
+        return json.loads(json.dumps(o, default=lambda x: x.model_dump() if hasattr(x, "model_dump") else str(x)))
+
+    async def _recorded_acompletion(self, model, messages, tools, **kwargs):
+        resp = await _orig_acompletion(self, model, messages, tools, **kwargs)
+        try:
+            _REC.write(json.dumps({
+                "task": CUR_TASK.get(), "t": time.time(), "model": model,
+                "messages": _plain(messages), "tools": _plain(tools),
+                "kwargs": _plain({k: v for k, v in kwargs.items() if k not in ("api_key", "headers")}),
+                "response": _plain(resp) if hasattr(resp, "model_dump") else None}) + "\n")
+            _REC.flush()
+        except Exception as exc:
+            print("recorder error:", repr(exc)[:200], flush=True)
+        return resp
+
+    _ll.LiteLLMClient.acompletion = _recorded_acompletion
 
 cfg = EvalConfig(
     tasks_path=DATA_DIR / "tasks.jsonl", snapshots_dir=DATA_DIR / "snapshots",
@@ -160,6 +187,7 @@ async def run_all(evaluator, label):
     async def one(i, task):
         async with sem:
             t0 = time.time()
+            CUR_TASK.set(f"{task.instance_id}#{label}")
             try:
                 r = await evaluator.evaluate_task(task=task, task_index=i, total_tasks=len(tasks))
                 # Writes patches/, test_outputs/ and task_results.jsonl under results/<label>/.
@@ -194,7 +222,10 @@ if MODE == "gold":
     print(f"sound tasks: {int(df['sound'].sum())}/{len(df)}")
 else:
     # Agent tasks run one at a time, like the scorer (run_command blocks the event loop).
-    rows = asyncio.run(run_all(make_evaluator(None), "agent"))
+    rows = []
+    for rnd in range(1, ROUNDS + 1):
+        label = "agent" if rnd == 1 else f"agent_r{rnd}"
+        rows += [dict(r, round=rnd, label=label) for r in asyncio.run(run_all(make_evaluator(None), label))]
     df = pd.DataFrame(rows)
     df.to_csv(WORK / "report.csv", index=False)
     print(df.groupby("repo")["resolved"].agg(["sum", "count"]))
