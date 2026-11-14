@@ -1,6 +1,28 @@
 # Status
 
 ## Latest
+**2026-11-14 - full re-study (rules, HARNESS_README, our runs, public work since Nov 5). No GPU used.**
+- **58022622 v24-loc-nw: 0.13.** v24 0.20, v24-loc 0.18: our tool changes do not beat plain v24.
+- **LB**: 5,733 teams; 0.29 x1 (unchanged since Oct 29), 0.24 x13, 0.22 x93, 0.20 x491. We are rank 379 (0.20).
+  Idris's own later versions scored 0.15-0.17 (v25, v27 with his self-trained LoRA, v30, v35); his 0.24 was one
+  draw. The field's true level is ~0.18-0.20; the 0.22-0.24 rows are lucky draws of public configs.
+- **Adapter failure re-diagnosed from the Kaggle traces (it is not a vLLM problem).** With LoRA v2 the tool
+  calls are well-formed (766 run_command, 482 read_file; 15 raw). Two behaviour bugs from our data:
+  (1) it never ends a turn: after a successful submit_patch it calls submit_patch/get_status until the cap
+  (327 submit_patch calls in 24 tasks) - `tool_steps_only` removed every final text turn from training;
+  (2) it explores without editing (43 edit.py calls vs 98 for base E4B; 18/24 no patch).
+  The Mac check only tested single steps, so it passed. The paper's "healthy under MLX, fails under vLLM"
+  wording is wrong: healthy on single steps, fails closed-loop.
+- Public evidence on LoRA since then: Idris trained 31B adapters (SWE-smith, SWE-rebench, self-training on
+  366 practice tasks): held-out 35% with and without (v27 vs v24), LB 0.15. Three teams, no gain.
+- **Rules re-read**: models 31B/12B/E4B/E2B only, one per submission; `agent_class` may be SequentialAgent,
+  ParallelAgent, LoopAgent (HARNESS_README 2.3); external public data allowed; paper deadline Nov 12 passed.
+- **Parallel attempts + plurality vote, simulated on our saved patches** (`tools/vote_sim.py`):
+  31B 3 runs: single mean 13.3/24 -> vote 16.2/24. E4B 4 runs: 4.0 -> 4.4-4.9 (its correct patches do not
+  agree with each other). 31B cannot afford it: 12 h / ~120 tasks = ~300 s per task and v24 already uses 256 s.
+- Idris v31 = v24 with 40 tool calls: 50% vs 35% on his 66 held-out practice tasks, but his four 40-call LB
+  submissions average 0.16. Unclear; not adopted.
+
 **2026-11-05 19:45 UTC - e4b-mx (scaffold study's max setup): 4/24 = base E4B. Below the 7/24 bar: E4B work stopped.**
 - Solved fastapi 9425 14301 14458, rich 3905: the same tasks plain E4B solves. wrong file 8, wrong/partial
   fix 6, edits failed 4, breaks code 1, never edited 1. Mean 89 s/task (of 6 min); 35.7 min wall, ~1.2 h GPU.
